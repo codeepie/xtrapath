@@ -1,0 +1,27 @@
+.view-dimension { position: absolute; left: 18px; bottom: 14px; z-index: 2; display: flex; gap: 3px; padding: 3px; border: 1px solid #e8e1f0; border-radius: 10px; background: #ffffffed; box-shadow: 0 3px 14px #53436a0a; }
+.view-dimension button { border: 0; background: transparent; color: #a392b3; font-size: 12px; min-width: 43px; min-height: 34px; border-radius: 7px; }
+.view-dimension button[aria-pressed="true"] { color: #8665c0; background: #f0e8fc; }
+.graph-area .graph-hint { left: 128px; }
+.graph-3d { position: absolute; inset: 0; overflow: hidden; }
+.graph-3d canvas { display: block; }
+.surface-empty { position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%); padding: 20px; background: #ffffffec; border: 1px solid #ece3f4; border-radius: 14px; text-align: center; width: min(360px, 80%); z-index: 1; pointer-events: none; }
+.surface-empty strong { display: block; color: #947aaf; font-size: 20px; margin-bottom: 8px; }
+.surface-empty span { color: #aa98ba; font-size: 12px; line-height: 1.8; }
+.axis-key { position: absolute; left: 22px; top: 56px; z-index: 1; display: flex; gap: 10px; padding: 7px 12px; font: italic 14px Georgia, serif; border-radius: 8px; background: #ffffffca; pointer-events: none; }
+.axis-x { color: #d8648a; }.axis-y { color: #39a99c; }.axis-z { color: #5797d5; }
+.webgl-error { position: absolute; left: 10%; right: 10%; top: 35%; z-index: 2; border: 1px solid #ebd4e3; border-radius: 12px; padding: 18px; background: #fff7fb; color: #b27696; font-size: 13px; line-height: 1.8; }
+.webgl-error[hidden] { display: none; }
+.surface-bounds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.settings-panel .surface-bounds label { display: grid; gap: 4px; font-size: 10px; }
+.surface-bounds input { width: 100%; min-width: 0; padding: 7px; box-sizing: border-box; font-size: 12px; border: 1px solid #e7dced; border-radius: 5px; background: #fcfaff; color: #947cab; }
+.settings-panel .surface-controls p { font-size: 10px; line-height: 1.6; }
+.settings-panel .surface-controls p[role="alert"] { color: #b56586; }
+@media (max-width: 767px) {
+  .view-dimension { left: 8px; bottom: 10px; }
+  .view-dimension button { min-height: 40px; }
+  .axis-key { left: 10px; top: 62px; padding: 5px 8px; font-size: 12px; }
+  .surface-empty { padding: 12px; top: 48%; }
+  .surface-empty strong { font-size: 16px; }
+  .surface-empty span { font-size: 11px; }
+  .surface-bounds input { font-size: 16px; min-height: 40px; }
+}

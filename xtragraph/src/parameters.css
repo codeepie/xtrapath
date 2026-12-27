@@ -1,0 +1,62 @@
+.parameter-label-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.parameter-label-row label {
+  flex: 1;
+  min-width: 0;
+}
+
+.parameter-animation-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.parameter-animation-controls select {
+  max-width: 49px;
+  border: 1px solid #e8dff3;
+  border-radius: 5px;
+  padding: 3px 1px;
+  background: #fdfbff;
+  font: inherit;
+  font-size: 9px;
+  color: #a38abb;
+  cursor: pointer;
+}
+
+.parameter-play {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid #e3d6f4;
+  border-radius: 7px;
+  background: #f1eafb;
+  color: #9371bf;
+}
+
+.parameter-play:hover {
+  background: #e7d9f9;
+}
+
+.parameter-play[aria-pressed='true'] {
+  background: #9c7bc5;
+  border-color: #9c7bc5;
+  color: white;
+}
+
+.is-playing .parameter-label-row label span {
+  color: #9272bb;
+}
+
+.parameter-range-editor { margin-top: 9px; }
+.range-inputs { display: flex; gap: 6px; align-items: center; }
+.range-inputs label { display: flex; flex: 1; min-width: 0; gap: 4px; align-items: center; color: #ac98bf; font-size: 8px; }
+.range-inputs input { width: 100%; min-width: 0; border: 1px solid #e8dff3; border-radius: 4px; background: #fdfbff; color: #8d74aa; font-size: 10px; padding: 5px 4px; }
+.range-inputs input:focus-visible { outline: 2px solid #cbb7e6; }
+.range-inputs button { border: 0; border-radius: 5px; background: #eee5fb; color: #9977c1; padding: 6px; font-size: 9px; }
+.range-inputs button:disabled { opacity: .45; cursor: default; }
+.parameter-range-editor .range-error { color: #be8386; font-size: 9px; line-height: 1.6; margin: 6px 0 0; }
+.slider-controls > span { max-width: 45px; overflow-wrap: anywhere; }
