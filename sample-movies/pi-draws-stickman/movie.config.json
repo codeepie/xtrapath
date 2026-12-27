@@ -1,0 +1,22 @@
+{
+  "name": "Pi Draws a Stickman",
+  "studio": "XtraAnim MovieStudio Pro",
+  "version": "1.0.0",
+  "fps": 24,
+  "aspectRatio": "16:9",
+  "scenes": [
+    {
+      "sceneNum": "01",
+      "title": "Pi Draws a Stickman (Escape!)",
+      "engine": "custom_html",
+      "path": "scenes/01-pi-draws-stickman"
+    },
+    {
+      "sceneNum": "02",
+      "title": "Outside the Board (Camera & FX Showdown)",
+      "engine": "custom_html",
+      "path": "scenes/02-camera-fx"
+    }
+  ]
+}
+

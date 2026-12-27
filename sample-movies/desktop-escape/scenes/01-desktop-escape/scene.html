@@ -1,0 +1,1684 @@
+<script>window.__sceneReady = false;</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/engines/cartoon_studio/vendor/three.module.js",
+    "three/addons/": "/engines/cartoon_studio/vendor/"
+  }
+}
+</script>
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; overflow: hidden; background: #d6cbb8; }
+  canvas { display: block; }
+  #wm { position: fixed; right: 32px; bottom: 8.5vh; z-index: 10; pointer-events: none; transform: translateY(50%);
+    font: bold 19px "Comic Sans MS", cursive, sans-serif; color: rgba(28,25,23,0.68);
+    text-shadow: 0 0 4px rgba(255,252,240,0.88), 0 0 2px rgba(255,252,240,0.95); }
+</style>
+<div id="wm">made by @xtrapath</div>
+<script type="module">
+import * as THREE from 'three';
+import { createPiCharacter } from '/engines/cartoon_studio/piCharacter.js?v=2';
+import { BVH_CLIPS, drawBvhStickman } from '/engines/cartoon_studio/bvhStickmanBank.js?v=9';
+import { EASING, STRIKE_MOVES, clamp, lerp, evalMicroActions, evalImpactSquash, quantizeTime } from '/engines/cartoon_studio/cellfie/motion.js?v=2';
+import { drawComicPopup, drawDustBurst, drawImpactFrame, drawShockwave, drawSmearArc, drawSparkShower, drawSpeedLines } from '/engines/cartoon_studio/cellfie/fx.js?v=1';
+
+const DURATION = 48;
+const DRAW_SHIFT = 5.5;
+const smooth = EASING.smooth;
+const easeOutExpo = EASING.easeOutExpo;
+const easeOutCubic = EASING.easeOutCubic;
+const easeInOutCubic = EASING.easeInOutCubic;
+
+// Studio scene & renderer (full-bleed 16:9, zero black letterbox bars)
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd7ccba);
+scene.fog = new THREE.FogExp2(0xd7ccba, 0.025);
+
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0.35, 1.98, 7.65);
+camera.lookAt(0.35, 1.56, -0.35);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+scene.add(new THREE.HemisphereLight(0xfff9ee, 0x7c6f5e, 1.18));
+const keyLight = new THREE.DirectionalLight(0xfff2d6, 1.55);
+keyLight.position.set(3.8, 6.5, 5.4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 22;
+keyLight.shadow.camera.left = -6.5;
+keyLight.shadow.camera.right = 6.5;
+keyLight.shadow.camera.top = 5.5;
+keyLight.shadow.camera.bottom = -2;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xc7dfff, 0.65);
+rimLight.position.set(-4.5, 4.0, -3.5);
+scene.add(rimLight);
+
+// Procedural realism texture helpers (wood grain, oak planks, plaster wall, woven desk mat, mechanical keyboard)
+function makeWalnutTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6f4b2f'; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 90; i++) {
+    const y = (i / 90) * 256;
+    g.strokeStyle = i % 3 === 0 ? 'rgba(42,24,12,0.22)' : 'rgba(148,104,64,0.16)';
+    g.lineWidth = 1.5 + (i % 4) * 0.7;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0; x <= 512; x += 64) {
+      g.lineTo(x, y + Math.sin(x * 0.015 + i * 0.6) * 3.5);
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
+function makeFloorPlankTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#bfa689'; g.fillRect(0, 0, 512, 512);
+  const rows = 8;
+  for (let r = 0; r < rows; r++) {
+    const y = r * (512 / rows);
+    const shade = (r % 2 === 0 ? 8 : -7) + ((r * 13) % 11) - 5;
+    g.fillStyle = `rgb(${188 + shade},${163 + shade},${134 + shade})`;
+    g.fillRect(0, y, 512, 512 / rows - 2);
+    g.fillStyle = 'rgba(72,50,32,0.14)';
+    g.fillRect(0, y + 512 / rows - 2, 512, 2);
+    const seam = ((r * 197) % 420) + 46;
+    g.fillRect(seam, y, 2, 512 / rows);
+    for (let k = 0; k < 6; k++) {
+      g.strokeStyle = 'rgba(92,66,42,0.08)';
+      g.beginPath(); g.moveTo(0, y + 8 + k * 9);
+      g.bezierCurveTo(170, y + 6 + k * 9, 340, y + 11 + k * 9, 512, y + 8 + k * 9);
+      g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 4);
+  return tex;
+}
+
+function makeWallTex() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(540, 180, 40, 512, 256, 680);
+  grad.addColorStop(0, '#eee5d5');
+  grad.addColorStop(0.55, '#d9ceba');
+  grad.addColorStop(1, '#c4b6a0');
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
+  let seed = 91;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 4200; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(255,252,244,0.045)' : 'rgba(60,48,36,0.025)';
+    g.fillRect(rand() * 1024, rand() * 512, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeKeyboardTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 152;
+  const g = c.getContext('2d');
+  g.fillStyle = '#242933'; g.fillRect(0, 0, 512, 152);
+  const drawCap = (x, y, w, h, col = '#e8e4dc') => {
+    g.fillStyle = col; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + 2, y + 1, w - 4, 4);
+    g.strokeStyle = 'rgba(15,23,42,0.45)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+  };
+  const keyW = 28, gap = 5, rows = 5;
+  for (let r = 0; r < rows; r++) {
+    let x = 10; const y = 10 + r * 27;
+    if (r === 4) {
+      drawCap(x, y, 42, 22, '#94a3b8'); x += 47;
+      drawCap(x, y, 36, 22, '#94a3b8'); x += 41;
+      drawCap(x, y, 186, 22, '#f1efe9'); x += 191;
+      drawCap(x, y, 36, 22, '#94a3b8'); x += 41;
+      drawCap(x, y, 42, 22, '#94a3b8'); x += 47;
+      drawCap(x, y, 32, 22, '#334155'); drawCap(x + 36, y, 32, 22, '#334155');
+      continue;
+    }
+    const cols = r === 0 ? 15 : 14;
+    for (let k = 0; k < cols; k++) {
+      let w = keyW;
+      let col = '#ece8df';
+      if (r === 0 && k === 0) col = '#ef4444';
+      else if (r === 2 && k === cols - 1) { w = 48; col = '#f59e0b'; }
+      else if (r === 1 && k === 0) { w = 40; col = '#cbd5e1'; }
+      else if (r === 3 && (k === 0 || k === cols - 1)) { w = 44; col = '#cbd5e1'; }
+      if (x + w > 502) break;
+      drawCap(x, y, w, 22, col);
+      x += w + gap;
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Hard studio floor (y = 0) with realistic oak plank grain
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(38, 22),
+  new THREE.MeshStandardMaterial({ map: makeFloorPlankTex(), roughness: 0.68, metalness: 0.05 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Warm textured studio back wall + wood baseboard molding
+const backWall = new THREE.Mesh(
+  new THREE.PlaneGeometry(28, 10),
+  new THREE.MeshStandardMaterial({ map: makeWallTex(), roughness: 0.92, metalness: 0.0 })
+);
+backWall.position.set(0.6, 4.9, -2.55);
+backWall.receiveShadow = true;
+scene.add(backWall);
+
+const baseboard = new THREE.Mesh(
+  new THREE.BoxGeometry(28, 0.22, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.65 })
+);
+baseboard.position.set(0.6, 0.11, -2.51);
+baseboard.receiveShadow = true;
+scene.add(baseboard);
+
+// Warm walnut creator desk (tabletop top surface exactly at y = DESK_TOP)
+const DESK_TOP = 0.96;
+const DESK_W = 5.15;
+const DESK_D = 1.9;
+const DESK_X = 0.92;
+const DESK_Z = -0.35;
+const woodMat = new THREE.MeshStandardMaterial({ map: makeWalnutTex(), roughness: 0.44, metalness: 0.08 });
+const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.36, metalness: 0.62 });
+const silverMat = new THREE.MeshStandardMaterial({ color: 0xd0d6de, roughness: 0.28, metalness: 0.78 });
+const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.30, metalness: 0.80 });
+
+const tabletop = new THREE.Mesh(new THREE.BoxGeometry(DESK_W, 0.09, DESK_D), woodMat);
+tabletop.position.set(DESK_X, DESK_TOP - 0.045, DESK_Z);
+tabletop.castShadow = true;
+tabletop.receiveShadow = true;
+scene.add(tabletop);
+
+// Subtle dark anodized front trim edge along desk
+const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(DESK_W + 0.01, 0.024, 0.02), darkMetalMat);
+deskTrim.position.set(DESK_X, DESK_TOP - 0.075, DESK_Z + DESK_D / 2 + 0.005);
+scene.add(deskTrim);
+
+// Inset left legs give seated Pi unobstructed legroom under the cantilevered desk end.
+const legH = DESK_TOP - 0.09;
+for (const lx of [DESK_X - 1.95, DESK_X + DESK_W / 2 - 0.18]) {
+  for (const lz of [DESK_Z - DESK_D / 2 + 0.18, DESK_Z + DESK_D / 2 - 0.18]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, legH, 0.11), darkMetalMat);
+    leg.position.set(lx, legH / 2, lz);
+    leg.castShadow = true;
+    leg.receiveShadow = true;
+    scene.add(leg);
+  }
+}
+
+// Ergonomic rolling studio chair beside the desk (5-star casters resting flush on y = 0)
+const CHAIR_X = -1.86;
+const CHAIR_Z = 0.16;
+const SEAT_Y = 0.68;
+const chairMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.08 });
+const chairGroup = new THREE.Group();
+chairGroup.position.set(CHAIR_X, 0, CHAIR_Z);
+scene.add(chairGroup);
+
+const gasLift = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, SEAT_Y - 0.16, 16), darkMetalMat);
+gasLift.position.y = (SEAT_Y - 0.16) / 2 + 0.10;
+gasLift.castShadow = true;
+chairGroup.add(gasLift);
+
+const baseHub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.07, 16), darkMetalMat);
+baseHub.position.y = 0.10;
+chairGroup.add(baseHub);
+
+for (let i = 0; i < 5; i++) {
+  const a = (i * Math.PI * 2) / 5 + 0.2;
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.036, 0.046), darkMetalMat);
+  spoke.position.set(Math.cos(a) * 0.17, 0.075, Math.sin(a) * 0.17);
+  spoke.rotation.y = -a;
+  spoke.castShadow = true;
+  chairGroup.add(spoke);
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.032, 12), darkMetalMat);
+  wheel.rotation.x = Math.PI / 2;
+  wheel.position.set(Math.cos(a) * 0.33, 0.038, Math.sin(a) * 0.33);
+  wheel.castShadow = true;
+  chairGroup.add(wheel);
+}
+
+const seatPad = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), chairMat);
+seatPad.position.set(0.02, SEAT_Y - 0.04, 0);
+seatPad.castShadow = true;
+seatPad.receiveShadow = true;
+chairGroup.add(seatPad);
+
+const backBrace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.08), darkMetalMat);
+backBrace.position.set(-0.26, SEAT_Y + 0.15, 0);
+backBrace.rotation.z = 0.14;
+backBrace.castShadow = true;
+chairGroup.add(backBrace);
+
+const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 0.52), chairMat);
+backrest.position.set(-0.30, SEAT_Y + 0.42, 0);
+backrest.rotation.z = 0.10;
+backrest.castShadow = true;
+backrest.receiveShadow = true;
+chairGroup.add(backrest);
+
+// Realistic desk mat, mechanical keyboard, sculpted ergonomic mouse, lamp & potted plant (zero coffee cup!)
+const deskMat = new THREE.Mesh(
+  new THREE.BoxGeometry(2.68, 0.008, 0.72),
+  new THREE.MeshStandardMaterial({ color: 0x26313d, roughness: 0.90 })
+);
+deskMat.position.set(-0.22, DESK_TOP + 0.004, 0.18);
+deskMat.receiveShadow = true;
+scene.add(deskMat);
+
+const kb = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.036, 0.44), darkMetalMat);
+kb.position.set(0.05, DESK_TOP + 0.022, 0.18);
+kb.rotation.x = 0.04;
+kb.castShadow = true;
+kb.receiveShadow = true;
+scene.add(kb);
+const kbKeys = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.36, 0.39),
+  new THREE.MeshStandardMaterial({ map: makeKeyboardTex(), roughness: 0.55 })
+);
+kbKeys.rotation.x = -Math.PI / 2 + 0.04;
+kbKeys.position.set(0.05, DESK_TOP + 0.042, 0.18);
+scene.add(kbKeys);
+
+const MOUSE_HOME_X = -1.28;
+const MOUSE_HOME_Z = 0.30;
+const mousePad = new THREE.Mesh(
+  new THREE.BoxGeometry(0.52, 0.012, 0.44),
+  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 })
+);
+mousePad.position.set(MOUSE_HOME_X, DESK_TOP + 0.006, MOUSE_HOME_Z);
+mousePad.receiveShadow = true;
+scene.add(mousePad);
+
+const mouseGroup = new THREE.Group();
+const mouseShell = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.088, 8, 16), silverMat);
+mouseShell.rotation.x = Math.PI / 2;
+mouseShell.scale.set(1.18, 1.0, 0.68);
+mouseShell.castShadow = true;
+mouseGroup.add(mouseShell);
+const mouseWheel = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.013, 0.013, 0.018, 12),
+  new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
+);
+mouseWheel.rotation.z = Math.PI / 2;
+mouseWheel.position.set(0, 0.032, -0.026);
+mouseGroup.add(mouseWheel);
+const mouseLed = new THREE.Mesh(
+  new THREE.BoxGeometry(0.06, 0.005, 0.005),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+mouseLed.position.set(0, 0.022, 0.062);
+mouseGroup.add(mouseLed);
+mouseGroup.position.set(MOUSE_HOME_X, DESK_TOP + 0.038, MOUSE_HOME_Z);
+scene.add(mouseGroup);
+const mouseBody = mouseGroup;
+
+// Minimal terracotta succulent pot on far-left back corner (grounded cleanly on DESK_TOP)
+const potGroup = new THREE.Group();
+potGroup.position.set(-1.38, DESK_TOP, -0.92);
+const potMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.125, 0.095, 0.22, 16),
+  new THREE.MeshStandardMaterial({ color: 0xb86845, roughness: 0.82 })
+);
+potMesh.position.y = 0.11; potMesh.castShadow = true; potGroup.add(potMesh);
+const soil = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.112, 0.112, 0.03, 14),
+  new THREE.MeshStandardMaterial({ color: 0x3d2a1d, roughness: 0.95 })
+);
+soil.position.y = 0.215; potGroup.add(soil);
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d58, roughness: 0.62 });
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2;
+  const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.22, 7), leafMat);
+  leaf.position.set(Math.cos(a) * 0.045, 0.30, Math.sin(a) * 0.045);
+  leaf.rotation.z = -Math.cos(a) * 0.42;
+  leaf.rotation.x = Math.sin(a) * 0.42;
+  leaf.castShadow = true;
+  potGroup.add(leaf);
+}
+scene.add(potGroup);
+
+// Sleek studio desk lamp on right-back corner throwing warm practical glow onto phone & desk
+const lampGroup = new THREE.Group();
+lampGroup.position.set(3.22, DESK_TOP, -0.94);
+const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.04, 20), darkMetalMat);
+lampBase.position.y = 0.02; lampBase.castShadow = true; lampGroup.add(lampBase);
+const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1.38, 12), silverMat);
+lampStem.position.set(0.04, 0.70, 0); lampStem.rotation.z = 0.06; lampStem.castShadow = true; lampGroup.add(lampStem);
+const lampArm = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.56, 12), silverMat);
+lampArm.position.set(-0.20, 1.36, 0.16); lampArm.rotation.z = 1.15; lampArm.rotation.y = 0.42; lampGroup.add(lampArm);
+const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.20, 20), darkMetalMat);
+lampShade.position.set(-0.44, 1.30, 0.28); lampShade.rotation.z = 0.35; lampShade.castShadow = true; lampGroup.add(lampShade);
+const lampBulb = new THREE.Mesh(
+  new THREE.CircleGeometry(0.14, 20),
+  new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+);
+lampBulb.rotation.x = Math.PI / 2; lampBulb.position.set(-0.46, 1.21, 0.28); lampGroup.add(lampBulb);
+const lampLight = new THREE.PointLight(0xffdf9e, 1.4, 5.5, 1.8);
+lampLight.position.set(-0.46, 1.12, 0.30);
+lampGroup.add(lampLight);
+scene.add(lampGroup);
+
+// Desktop Monitor (XtraOS / XtraPaint live CanvasTexture)
+const MW = 1024;
+const MH = 576;
+const monCanvas = document.createElement('canvas');
+monCanvas.width = MW;
+monCanvas.height = MH;
+const mctx = monCanvas.getContext('2d');
+const monTex = new THREE.CanvasTexture(monCanvas);
+monTex.colorSpace = THREE.SRGBColorSpace;
+monTex.minFilter = THREE.LinearFilter;
+
+const MON_W = 3.24;
+const MON_H = 1.82;
+const MON_X = 0.05;
+const MON_Y = 2.12;
+const MON_Z = -0.45;
+
+const monGroup = new THREE.Group();
+monGroup.position.set(MON_X, MON_Y, MON_Z);
+scene.add(monGroup);
+
+const monBezel = new THREE.Mesh(new THREE.BoxGeometry(MON_W + 0.14, MON_H + 0.18, 0.095), darkMetalMat);
+monBezel.position.set(0, -0.02, -0.052);
+monBezel.castShadow = true;
+monBezel.receiveShadow = true;
+monGroup.add(monBezel);
+
+// Aluminum bottom chin trim + subtle power LED + top webcam module
+const monChin = new THREE.Mesh(new THREE.BoxGeometry(MON_W + 0.14, 0.068, 0.02), silverMat);
+monChin.position.set(0, -MON_H / 2 - 0.055, -0.002);
+monGroup.add(monChin);
+const monLed = new THREE.Mesh(new THREE.CircleGeometry(0.014, 12), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+monLed.position.set(MON_W / 2 - 0.08, -MON_H / 2 - 0.055, 0.010);
+monGroup.add(monLed);
+const monCamBump = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.03), darkMetalMat);
+monCamBump.position.set(0, MON_H / 2 + 0.058, -0.008);
+monGroup.add(monCamBump);
+const monCamLens = new THREE.Mesh(new THREE.CircleGeometry(0.012, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+monCamLens.position.set(0, MON_H / 2 + 0.058, 0.010);
+monGroup.add(monCamLens);
+
+const monScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(MON_W, MON_H),
+  new THREE.MeshBasicMaterial({ map: monTex })
+);
+monScreen.position.set(0, 0, 0.002);
+monGroup.add(monScreen);
+
+// Monitor stand neck + base seated cleanly on DESK_TOP
+const standNeckH = MON_Y - MON_H / 2 - DESK_TOP + 0.06;
+const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.24, standNeckH, 0.10), silverMat);
+standNeck.position.set(0, -MON_H / 2 - standNeckH / 2 + 0.04, -0.10);
+standNeck.castShadow = true;
+monGroup.add(standNeck);
+
+const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.036, 0.56), silverMat);
+standBase.position.set(0, DESK_TOP - MON_Y + 0.018, -0.06);
+standBase.castShadow = true;
+standBase.receiveShadow = true;
+monGroup.add(standBase);
+
+// Fictional Smartphone (XtraPhone live CanvasTexture)
+const PW = 360;
+const PH = 668;
+const phCanvas = document.createElement('canvas');
+phCanvas.width = PW;
+phCanvas.height = PH;
+const pctx = phCanvas.getContext('2d');
+const phTex = new THREE.CanvasTexture(phCanvas);
+phTex.colorSpace = THREE.SRGBColorSpace;
+phTex.minFilter = THREE.LinearFilter;
+
+const PH_W = 0.96;
+const PH_H = 1.78;
+const PH_X = 2.66;
+const PH_Y = 1.98;
+const PH_Z = -0.22;
+
+const phGroup = new THREE.Group();
+phGroup.position.set(PH_X, PH_Y, PH_Z);
+phGroup.rotation.y = -0.22;
+scene.add(phGroup);
+
+const phBody = new THREE.Mesh(new THREE.BoxGeometry(PH_W + 0.09, PH_H + 0.13, 0.072), titaniumMat);
+phBody.position.set(0, 0, -0.042);
+phBody.castShadow = true;
+phBody.receiveShadow = true;
+phGroup.add(phBody);
+
+// Side titanium buttons (power + volume) & subtle metallic rim
+const pwrBtn = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.16, 0.024), silverMat);
+pwrBtn.position.set(PH_W / 2 + 0.048, 0.24, -0.036);
+phGroup.add(pwrBtn);
+for (const vy of [0.34, 0.14]) {
+  const volBtn = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.11, 0.024), silverMat);
+  volBtn.position.set(-PH_W / 2 - 0.048, vy, -0.036);
+  phGroup.add(volBtn);
+}
+
+const phScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(PH_W, PH_H),
+  new THREE.MeshBasicMaterial({ map: phTex })
+);
+phScreen.position.set(0, 0, 0.002);
+phGroup.add(phScreen);
+
+// Sleek Dynamic-Island camera pill & USB-C port collar
+const phNotch = new THREE.Mesh(
+  new THREE.BoxGeometry(0.24, 0.044, 0.012),
+  new THREE.MeshBasicMaterial({ color: 0x05080f })
+);
+phNotch.position.set(0, PH_H / 2 - 0.072, 0.006);
+phGroup.add(phNotch);
+const phUsbCollar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.06), darkMetalMat);
+phUsbCollar.position.set(-0.02, -PH_H / 2 - 0.065, -0.022);
+phGroup.add(phUsbCollar);
+
+// Angled phone stand resting flush on DESK_TOP
+const phStandH = PH_Y - PH_H / 2 - DESK_TOP + 0.04;
+const phStandArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, phStandH, 0.09), silverMat);
+phStandArm.position.set(0, -PH_H / 2 - phStandH / 2, -0.10);
+phStandArm.castShadow = true;
+phGroup.add(phStandArm);
+
+const phStandBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.032, 0.44), silverMat);
+phStandBase.position.set(0, DESK_TOP - PH_Y + 0.016, -0.04);
+phStandBase.castShadow = true;
+phStandBase.receiveShadow = true;
+phGroup.add(phStandBase);
+
+// Curved 3D USB-C cable connecting monitor right-bottom port -> smartphone bottom port
+const usbCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(MON_X + MON_W / 2 + 0.04, 1.38, MON_Z - 0.02),
+  new THREE.Vector3(1.94, 1.04, -0.12),
+  new THREE.Vector3(2.36, 1.01, -0.02),
+  new THREE.Vector3(PH_X - 0.03, PH_Y - PH_H / 2 - 0.06, PH_Z - 0.02),
+]);
+const usbTube = new THREE.Mesh(
+  new THREE.TubeGeometry(usbCurve, 44, 0.024, 10, false),
+  darkMetalMat
+);
+usbTube.castShadow = true;
+scene.add(usbTube);
+
+// Cable glow sheath + travelling energy orb (gold for stickman, cyan for cursor)
+const usbGlowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.0 });
+const usbGlowTube = new THREE.Mesh(new THREE.TubeGeometry(usbCurve, 44, 0.038, 10, false), usbGlowMat);
+scene.add(usbGlowTube);
+
+const travelOrbMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+const travelOrb = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 16), travelOrbMat);
+travelOrb.visible = false;
+scene.add(travelOrb);
+
+const travelHaloMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.42 });
+const travelHalo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), travelHaloMat);
+travelOrb.add(travelHalo);
+
+// Existing 3D Pi character standing on the hard studio floor beside the desk
+const pi = createPiCharacter({ characterId: 'pi', scale: 1.0 });
+pi.root.traverse(obj => {
+  if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+});
+scene.add(pi.root);
+
+// Crisp '!' sprite placed cleanly above Pi's head Box3
+function makePopupSprite(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.font = 'bold 180px "Comic Sans MS", cursive, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.strokeStyle = '#fffefc'; g.lineWidth = 34; g.strokeText(text, 128, 134);
+  g.fillStyle = color; g.fillText(text, 128, 134);
+  g.strokeStyle = '#1c1917'; g.lineWidth = 10; g.strokeText(text, 128, 134);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.visible = false;
+  scene.add(sp);
+  return sp;
+}
+const piBang = makePopupSprite('!', '#ef4444');
+const headBox = new THREE.Box3();
+const headCenterTmp = new THREE.Vector3();
+function placeAbovePiHead(sprite, scale = 0.56, gap = 0.24) {
+  pi.root.updateMatrixWorld(true);
+  headBox.setFromObject(pi.rig.headGroup);
+  headBox.getCenter(headCenterTmp);
+  sprite.visible = true;
+  sprite.position.set(headCenterTmp.x, headBox.max.y + gap, headCenterTmp.z + 0.14);
+  sprite.scale.set(scale, scale, 1);
+}
+
+// 100% original synthesized Web Audio SFX locked to the 42s timeline
+try {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const ac = new AC();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t0 = ac.currentTime;
+    const tone = (start, dur, f0, f1, type = 'sine', vol = 0.12) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0 + start);
+      o.frequency.exponentialRampToValueAtTime(Math.max(24, f1), t0 + start + dur);
+      g.gain.setValueAtTime(0.001, t0 + start);
+      g.gain.linearRampToValueAtTime(vol, t0 + start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+      o.connect(g).connect(ac.destination);
+      o.start(t0 + start);
+      o.stop(t0 + start + dur + 0.02);
+    };
+    const noise = (start, dur, freq, vol = 0.07) => {
+      const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.42));
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const filt = ac.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(vol, t0 + start);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+      src.connect(filt).connect(g).connect(ac.destination);
+      src.start(t0 + start);
+    };
+    // Careful 6-stroke drawing inside XtraPaint (0.6s - 5.15s)
+    noise(0.60, 0.90, 2900, 0.042);  // head circle
+    tone(0.65, 0.80, 520, 680, 'sine', 0.025);
+    noise(1.75, 0.50, 2550, 0.042);  // spine
+    noise(2.50, 0.45, 2750, 0.040);  // left arm
+    noise(3.20, 0.45, 2850, 0.040);  // right arm
+    noise(3.90, 0.50, 2400, 0.042);  // left leg
+    noise(4.65, 0.50, 2350, 0.042);  // right leg
+    tone(5.25, 0.16, 523, 659, 'sine', 0.08);
+    // Downstream story beats shifted cleanly by DRAW_SHIFT (5.5s)
+    tone(DRAW_SHIFT + 1.6, 0.04, 1400, 900, 'triangle', 0.05);
+    tone(DRAW_SHIFT + 2.4, 0.25, 520, 880, 'sine', 0.10);
+    tone(DRAW_SHIFT + 3.75, 0.05, 1600, 700, 'triangle', 0.08);
+    noise(DRAW_SHIFT + 5.75, 0.22, 1800, 0.10);
+    tone(DRAW_SHIFT + 5.75, 0.22, 760, 260, 'triangle', 0.09);
+    noise(DRAW_SHIFT + 7.35, 0.18, 1200, 0.14);
+    tone(DRAW_SHIFT + 7.35, 0.18, 320, 85, 'sawtooth', 0.12);
+    noise(DRAW_SHIFT + 9.35, 0.24, 950, 0.15);
+    tone(DRAW_SHIFT + 9.35, 0.24, 420, 72, 'square', 0.11);
+    tone(DRAW_SHIFT + 11.15, 0.14, 480, 220, 'triangle', 0.09);
+    tone(DRAW_SHIFT + 12.6, 0.18, 660, 990, 'square', 0.09);
+    tone(DRAW_SHIFT + 14.7, 0.95, 420, 1480, 'sine', 0.12);
+    noise(DRAW_SHIFT + 14.7, 0.65, 2400, 0.08);
+    tone(DRAW_SHIFT + 17.0, 0.22, 520, 1040, 'triangle', 0.11);
+    for (const bt of [18.5, 19.1, 19.65]) tone(DRAW_SHIFT + bt, 0.13, 380, 720, 'sine', 0.09);
+    tone(DRAW_SHIFT + 21.7, 0.95, 1200, 520, 'sawtooth', 0.07);
+    noise(DRAW_SHIFT + 24.0, 0.18, 1500, 0.12);
+    tone(DRAW_SHIFT + 24.0, 0.2, 680, 220, 'triangle', 0.11);
+    tone(DRAW_SHIFT + 26.1, 1.0, 500, 1560, 'sine', 0.11);
+    tone(DRAW_SHIFT + 28.25, 0.14, 180, 78, 'triangle', 0.10);
+    tone(DRAW_SHIFT + 30.4, 0.25, 523, 659, 'sine', 0.10);
+    tone(DRAW_SHIFT + 30.65, 0.30, 659, 784, 'sine', 0.10);
+    tone(DRAW_SHIFT + 30.92, 0.45, 784, 1046, 'sine', 0.11);
+  }
+} catch {}
+
+// Helper to draw crisp rounded rectangle
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// Helper to draw crisp animated mouse cursor arrow
+function drawCursor(ctx, x, y, scale = 1.0, tint = '#ffffff', spin = 0, glow = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (spin) ctx.rotate(spin);
+  ctx.scale(scale, scale);
+  if (glow) {
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 30);
+  ctx.lineTo(8, 22);
+  ctx.lineTo(14, 34);
+  ctx.lineTo(19, 31);
+  ctx.lineTo(13, 19);
+  ctx.lineTo(23, 19);
+  ctx.closePath();
+  ctx.fillStyle = tint;
+  ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#0f172a';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Helper to draw golden 5-point peace star
+function drawStar(ctx, cx, cy, rOuter, rInner, rot = 0, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? rOuter : rInner;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#fde047';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#fffefc';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Smooth cinematic camera sweeps — unbroken single shot WITH front 3/4 angles showing Pi's expressive face!
+function setCamera(t) {
+  let tx = 0.22, ty = 1.96, tz = 7.75, lx = 0.22, ly = 1.50;
+  // realT = t + DRAW_SHIFT
+  const rt = t + DRAW_SHIFT;
+  if (rt >= 5.6 && rt < 7.2) {
+    // Smooth glide right around to FRONT 3/4 angle of Pi cheering as stickman wakes up!
+    const u = easeInOutCubic((rt - 5.6) / 1.6);
+    tx = lerp(0.22, 0.35, u);
+    ty = lerp(1.96, 1.82, u);
+    tz = lerp(7.75, 3.65, u);
+    lx = lerp(0.22, -1.52, u);
+    ly = lerp(1.50, 1.62, u);
+  } else if (rt >= 7.2 && rt < 9.5) {
+    tx = 0.35; ty = 1.82; tz = 3.65; lx = -1.52; ly = 1.62;
+  } else if (rt >= 9.5 && rt < 11.2) {
+    // Smooth pullback to wide establishing battle shot
+    const u = easeInOutCubic((rt - 9.5) / 1.7);
+    tx = lerp(0.35, 0.22, u);
+    ty = lerp(1.82, 1.96, u);
+    tz = lerp(3.65, 7.75, u);
+    lx = lerp(-1.52, 0.22, u);
+    ly = lerp(1.62, 1.50, u);
+  } else if (t >= 13.5 && t < 17.5) {
+    const u = smooth((t - 13.5) / 3.8);
+    tx = lerp(0.22, 0.85, u);
+    ty = lerp(1.96, 1.90, u);
+    tz = lerp(7.75, 7.15, u);
+    lx = lerp(0.22, 0.85, u);
+    ly = lerp(1.50, 1.58, u);
+  } else if (t >= 17.5 && t < 27.0) {
+    tx = 0.85; ty = 1.90; tz = 7.15; lx = 0.85; ly = 1.58;
+  } else if (t >= 27.0 && t < 31.8) {
+    const u = smooth((t - 27.0) / 4.2);
+    tx = lerp(0.85, 0.22, u);
+    ty = lerp(1.90, 1.96, u);
+    tz = lerp(7.15, 7.75, u);
+    lx = lerp(0.85, 0.22, u);
+    ly = lerp(1.58, 1.50, u);
+  } else if (rt >= 39.2 && rt < 41.0) {
+    // Happy truce sweep back to FRONT 3/4 view of Pi laughing!
+    const u = easeInOutCubic((rt - 39.2) / 1.8);
+    tx = lerp(0.22, 0.35, u);
+    ty = lerp(1.96, 1.82, u);
+    tz = lerp(7.75, 3.65, u);
+    lx = lerp(0.22, -1.52, u);
+    ly = lerp(1.50, 1.62, u);
+  } else if (rt >= 41.0 && rt < 44.5) {
+    tx = 0.35; ty = 1.82; tz = 3.65; lx = -1.52; ly = 1.62;
+  } else if (rt >= 44.5) {
+    const u = easeInOutCubic(clamp((rt - 44.5) / 2.6));
+    tx = lerp(0.35, 0.22, u);
+    ty = lerp(1.82, 1.96, u);
+    tz = lerp(3.65, 7.75, u);
+    lx = lerp(-1.52, 0.22, u);
+    ly = lerp(1.62, 1.50, u);
+  }
+  // Micro impact shake
+  if (t >= 7.35 && t < 7.62) { const d = 1 - (t - 7.35) / 0.27; tx += Math.sin(t * 115) * 0.05 * d; }
+  if (t >= 9.35 && t < 9.68) { const d = 1 - (t - 9.35) / 0.33; tx += Math.sin(t * 110) * 0.06 * d; ty += Math.cos(t * 95) * 0.025 * d; }
+  if (t >= 24.0 && t < 24.28) { const d = 1 - (t - 24.0) / 0.28; tx += Math.sin(t * 110) * 0.045 * d; }
+  camera.position.set(tx, ty, tz);
+  camera.lookAt(lx, ly, -0.35);
+}
+
+// Monitor desktop & XtraPaint drawing constants
+const TASKBAR_Y = MH - 46;
+const WIN_X = 72, WIN_Y = 44, WIN_W = 668, WIN_H = 446;
+const CANVAS_FLOOR_Y = WIN_Y + WIN_H - 36;
+const MON_FLOOR_Y = TASKBAR_Y - 2;
+const STICK_MON_SC = 1.32;
+const STICK_PH_SC = 1.24;
+const USB_PORT_X = MW - 72;
+const USB_PORT_Y = MH - 98;
+
+// Exact home pose (avm_think frame 0) sampled once so drawn strokes match drawBvhStickman pixel-for-pixel
+function sampleMonPose(clipName, clipT, ox, oy, scale, facing = 1) {
+  const clip = BVH_CLIPS[clipName] || BVH_CLIPS.avm_think;
+  const frames = clip.frames;
+  const idx0 = Math.min(frames.length - 1, Math.max(0, Math.floor(clipT * clip.fps)));
+  const pt = k => {
+    const ix = clip.keys.indexOf(k) * 2;
+    return { x: ox + frames[idx0][ix] * scale * facing, y: oy + frames[idx0][ix + 1] * scale };
+  };
+  const neck = pt('neck');
+  const head0 = pt('head');
+  const dx = head0.x - neck.x, dy = head0.y - neck.y, d = Math.hypot(dx, dy) || 1;
+  const hr = 21.5 * scale;
+  return {
+    hips: pt('hips'), spine: pt('spine'), neck,
+    cx: neck.x + (dx / d) * hr * 0.96, cy: neck.y + (dy / d) * hr * 0.96, hr,
+    le: pt('le'), lh: pt('lh'), re: pt('re'), rh: pt('rh'),
+    lk: pt('lk'), lf: pt('lf'), rk: pt('rk'), rf: pt('rf'),
+  };
+}
+const homeMonPose = sampleMonPose('avm_think', 0, 390, CANVAS_FLOOR_Y, STICK_MON_SC, 1);
+
+const DRAW_STROKES = [
+  { t0: 0.60, t1: 1.50, part: 0 }, // head circle
+  { t0: 1.75, t1: 2.25, part: 1 }, // spine
+  { t0: 2.50, t1: 2.95, part: 2 }, // left arm
+  { t0: 3.20, t1: 3.65, part: 3 }, // right arm
+  { t0: 3.90, t1: 4.40, part: 4 }, // left leg
+  { t0: 4.65, t1: 5.15, part: 5 }, // right leg
+];
+
+function drawProgressiveStickman(ctx, pose, realT, S) {
+  const quadPt = (p0, p1, p2, u) => {
+    const omt = 1 - u;
+    return {
+      x: omt * omt * p0.x + 2 * omt * u * p1.x + u * u * p2.x,
+      y: omt * omt * p0.y + 2 * omt * u * p1.y + u * u * p2.y,
+    };
+  };
+  const strokeSeg = (p0, p1, p2, u) => {
+    if (u <= 0) return null;
+    const steps = 18, end = Math.max(1, Math.round(steps * clamp(u)));
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y);
+    let last = p0;
+    for (let i = 1; i <= end; i++) { const q = quadPt(p0, p1, p2, i / steps); ctx.lineTo(q.x, q.y); last = q; }
+    ctx.stroke();
+    return last;
+  };
+  const startOf = idx => idx === 0 ? { x: pose.cx, y: pose.cy - pose.hr } : (idx <= 3 ? pose.neck : pose.hips);
+  const endOf = idx => [
+    { x: pose.cx, y: pose.cy - pose.hr }, pose.hips, pose.lh, pose.rh, pose.lf, pose.rf
+  ][idx];
+  const drawPart = (idx, u) => {
+    if (idx === 0) {
+      const a0 = -Math.PI * 0.5, a1 = a0 + Math.PI * 2 * clamp(u);
+      ctx.beginPath(); ctx.arc(pose.cx, pose.cy, pose.hr, a0, a1); ctx.stroke();
+      return { x: pose.cx + Math.cos(a1) * pose.hr, y: pose.cy + Math.sin(a1) * pose.hr };
+    }
+    if (idx === 1) return strokeSeg(pose.neck, pose.spine, pose.hips, u);
+    if (idx === 2) return strokeSeg(pose.neck, pose.le, pose.lh, u);
+    if (idx === 3) return strokeSeg(pose.neck, pose.re, pose.rh, u);
+    if (idx === 4) return strokeSeg(pose.hips, pose.lk, pose.lf, u);
+    return strokeSeg(pose.hips, pose.rk, pose.rf, u);
+  };
+
+  const prog = DRAW_STROKES.map(s => (realT <= s.t0 ? 0 : realT >= s.t1 ? 1 : easeInOutCubic((realT - s.t0) / (s.t1 - s.t0))));
+  const lw = 10.5 * S;
+  const ow = 10.0 * S;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Pass 1: paper cutout shadow matching drawBvhStickman('cellfie')
+  ctx.save();
+  ctx.translate(4.5 * S, 6.5 * S);
+  ctx.strokeStyle = 'rgba(28,25,23,0.20)';
+  ctx.lineWidth = lw + ow;
+  ctx.shadowColor = 'rgba(28,25,23,0.22)';
+  ctx.shadowBlur = 10 * S;
+  for (let i = 0; i < 6; i++) if (prog[i] > 0) drawPart(i, prog[i]);
+  ctx.restore();
+  // Pass 2: crisp white outline
+  ctx.strokeStyle = '#fffefc';
+  ctx.lineWidth = lw + ow;
+  for (let i = 0; i < 6; i++) if (prog[i] > 0) drawPart(i, prog[i]);
+  // Pass 3: vertical golden gradient
+  const grad = ctx.createLinearGradient(0, pose.cy - pose.hr, 0, Math.max(pose.lf.y, pose.rf.y, CANVAS_FLOOR_Y));
+  grad.addColorStop(0.0, '#fde047'); grad.addColorStop(0.52, '#fbbf24'); grad.addColorStop(1.0, '#f59e0b');
+  ctx.strokeStyle = grad; ctx.lineWidth = lw;
+  let activeTip = null;
+  for (let i = 0; i < 6; i++) {
+    if (prog[i] > 0) { const p = drawPart(i, prog[i]); if (prog[i] < 1 && p) activeTip = p; }
+  }
+  // Pass 4: specular highlight arc on head ring once complete
+  if (prog[0] >= 1) {
+    ctx.strokeStyle = 'rgba(255,252,230,0.48)';
+    ctx.lineWidth = Math.max(1.2, lw * 0.22);
+    ctx.beginPath();
+    ctx.arc(pose.cx, pose.cy, pose.hr - lw * 0.14, Math.PI * 1.05, Math.PI * 1.68);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (activeTip) return { tip: activeTip, touching: true };
+  if (realT < DRAW_STROKES[0].t0) {
+    const u = smooth(clamp(realT / DRAW_STROKES[0].t0));
+    const p1 = startOf(0);
+    return { tip: { x: lerp(560, p1.x, u), y: lerp(220, p1.y, u) }, touching: false };
+  }
+  for (let i = 0; i < DRAW_STROKES.length - 1; i++) {
+    const a = DRAW_STROKES[i], b = DRAW_STROKES[i + 1];
+    if (realT >= a.t1 && realT < b.t0) {
+      const u = smooth((realT - a.t1) / (b.t0 - a.t1));
+      const p0 = endOf(a.part), p1 = startOf(b.part);
+      return { tip: { x: lerp(p0.x, p1.x, u), y: lerp(p0.y, p1.y, u) - Math.sin(u * Math.PI) * 20 }, touching: false };
+    }
+  }
+  return { tip: endOf(5), touching: false };
+}
+
+function drawTraceGlow(ctx, x, y, t) {
+  const pulse = 1 + Math.sin(t * 24) * 0.16;
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, 2, x, y, 20 * pulse);
+  g.addColorStop(0, 'rgba(255,252,235,0.95)');
+  g.addColorStop(0.5, 'rgba(250,204,21,0.52)');
+  g.addColorStop(1, 'rgba(250,204,21,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, 20 * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,254,252,0.9)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(x, y, 8 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// Draw XtraOS wallpaper + XtraPaint window + app cards + taskbar
+function drawMonitorScene(t, realT) {
+  // Warm paper-slate desktop wallpaper (matches Cellfie aesthetic)
+  const bg = mctx.createLinearGradient(0, 0, MW, MH);
+  bg.addColorStop(0, '#e9e1d1');
+  bg.addColorStop(1, '#cfc3ae');
+  mctx.fillStyle = bg;
+  mctx.fillRect(0, 0, MW, MH);
+
+  // Subtle geometric wallpaper wave
+  mctx.fillStyle = 'rgba(255,252,240,0.28)';
+  mctx.beginPath();
+  mctx.moveTo(0, MH * 0.62);
+  mctx.bezierCurveTo(MW * 0.35, MH * 0.45, MW * 0.65, MH * 0.78, MW, MH * 0.56);
+  mctx.lineTo(MW, MH); mctx.lineTo(0, MH); mctx.closePath();
+  mctx.fill();
+
+  // Desktop shortcut icons on far left edge
+  const deskIcons = [
+    { label: 'Files', col: '#f59e0b', x: 24, y: 56 },
+    { label: 'Notes', col: '#3b82f6', x: 24, y: 132 },
+    { label: 'Music', col: '#10b981', x: 24, y: 208 },
+  ];
+  deskIcons.forEach(ic => {
+    mctx.save();
+    roundRect(mctx, ic.x, ic.y, 34, 34, 8);
+    mctx.fillStyle = ic.col; mctx.fill();
+    mctx.strokeStyle = 'rgba(255,255,255,0.75)'; mctx.lineWidth = 2; mctx.stroke();
+    mctx.fillStyle = '#1c1917';
+    mctx.font = 'bold 11px "Comic Sans MS", cursive, sans-serif';
+    mctx.textAlign = 'center';
+    mctx.fillText(ic.label, ic.x + 17, ic.y + 49);
+    mctx.restore();
+  });
+
+  // Floating XtraPost social card on right side of monitor (original brand, gets knocked at 11.15s!)
+  const knockU = t >= 11.15 ? clamp((t - 11.15) / 0.55) : 0;
+  const cardShiftX = easeOutCubic(knockU) * 32;
+  const cardRot = easeOutCubic(knockU) * 0.14;
+  mctx.save();
+  mctx.translate(875 + cardShiftX, 175);
+  mctx.rotate(cardRot);
+  mctx.shadowColor = 'rgba(28,25,23,0.18)'; mctx.shadowBlur = 14; mctx.shadowOffsetY = 6;
+  roundRect(mctx, -108, -110, 216, 220, 16);
+  mctx.fillStyle = '#fffefc'; mctx.fill();
+  mctx.shadowBlur = 0; mctx.shadowOffsetY = 0;
+  roundRect(mctx, -108, -110, 216, 40, 16);
+  mctx.fillStyle = '#0ea5e9'; mctx.fill();
+  mctx.fillStyle = '#fffefc';
+  mctx.font = 'bold 17px "Comic Sans MS", cursive, sans-serif';
+  mctx.textAlign = 'left';
+  mctx.fillText('XtraPost', -92, -84);
+  mctx.fillStyle = '#e2e8f0';
+  roundRect(mctx, -90, -54, 180, 74, 10); mctx.fill();
+  mctx.fillStyle = '#94a3b8';
+  roundRect(mctx, -90, 34, 132, 12, 6); mctx.fill();
+  roundRect(mctx, -90, 56, 98, 12, 6); mctx.fill();
+  roundRect(mctx, -90, 78, 152, 12, 6); mctx.fill();
+  mctx.restore();
+
+  // Glowing USB Bridge icon on bottom-right corner of monitor desktop
+  const usbPulse = (t >= 13.0 && t < 16.5) || (t >= 21.0 && t < 23.0) || (t >= 25.8 && t < 28.5);
+  mctx.save();
+  roundRect(mctx, USB_PORT_X - 42, USB_PORT_Y - 40, 84, 80, 14);
+  mctx.fillStyle = usbPulse ? '#fef08a' : 'rgba(255,252,240,0.88)';
+  mctx.fill();
+  mctx.strokeStyle = usbPulse ? '#f59e0b' : '#475569';
+  mctx.lineWidth = usbPulse ? 4.5 : 2.5;
+  mctx.stroke();
+  mctx.fillStyle = '#1e293b';
+  mctx.font = 'bold 14px "Comic Sans MS", cursive, sans-serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('USB', USB_PORT_X, USB_PORT_Y + 4);
+  mctx.fillText('LINK', USB_PORT_X, USB_PORT_Y + 22);
+  // Arrow pointing right toward physical USB cable
+  mctx.beginPath();
+  mctx.moveTo(USB_PORT_X - 10, USB_PORT_Y - 18);
+  mctx.lineTo(USB_PORT_X + 12, USB_PORT_Y - 18);
+  mctx.lineTo(USB_PORT_X + 4, USB_PORT_Y - 26);
+  mctx.moveTo(USB_PORT_X + 12, USB_PORT_Y - 18);
+  mctx.lineTo(USB_PORT_X + 4, USB_PORT_Y - 10);
+  mctx.strokeStyle = usbPulse ? '#d97706' : '#0ea5e9';
+  mctx.lineWidth = 3.5;
+  mctx.stroke();
+  mctx.restore();
+
+  // XtraPaint Studio Window
+  mctx.save();
+  mctx.shadowColor = 'rgba(28,25,23,0.22)'; mctx.shadowBlur = 18; mctx.shadowOffsetY = 8;
+  roundRect(mctx, WIN_X, WIN_Y, WIN_W, WIN_H, 14);
+  mctx.fillStyle = '#f8f3e8'; mctx.fill();
+  mctx.shadowBlur = 0; mctx.shadowOffsetY = 0;
+  mctx.strokeStyle = '#334155'; mctx.lineWidth = 2.5; mctx.stroke();
+
+  // Title bar
+  roundRect(mctx, WIN_X, WIN_Y, WIN_W, 38, 14);
+  mctx.fillStyle = '#1e293b'; mctx.fill();
+  mctx.fillRect(WIN_X, WIN_Y + 22, WIN_W, 16);
+  ['#ef4444', '#f59e0b', '#22c55e'].forEach((col, i) => {
+    mctx.beginPath();
+    mctx.arc(WIN_X + 22 + i * 20, WIN_Y + 19, 6.5, 0, Math.PI * 2);
+    mctx.fillStyle = col; mctx.fill();
+  });
+  mctx.fillStyle = '#f8fafc';
+  mctx.font = 'bold 16px "Comic Sans MS", cursive, sans-serif';
+  mctx.textAlign = 'left';
+  mctx.fillText('XtraPaint — Untitled Canvas', WIN_X + 86, WIN_Y + 25);
+
+  // Subtle floor ground strip inside XtraPaint canvas
+  mctx.fillStyle = 'rgba(28,25,23,0.06)';
+  mctx.fillRect(WIN_X + 68, CANVAS_FLOOR_Y + 2, WIN_W - 76, 30);
+  mctx.strokeStyle = 'rgba(28,25,23,0.20)';
+  mctx.lineWidth = 2;
+  mctx.beginPath();
+  mctx.moveTo(WIN_X + 68, CANVAS_FLOOR_Y + 2);
+  mctx.lineTo(WIN_X + WIN_W - 8, CANVAS_FLOOR_Y + 2);
+  mctx.stroke();
+
+  // Left Brush Toolbar (buttons bounce loose when stickman kicks at 9.35s!)
+  const kickBlast = t >= 9.35 ? easeOutCubic(clamp((t - 9.35) / 0.85)) : 0;
+  mctx.fillStyle = '#e2d9c8';
+  mctx.fillRect(WIN_X + 2, WIN_Y + 38, 64, WIN_H - 40);
+  const tools = ['#334155', '#f59e0b', '#ef4444', '#3b82f6', '#10b981', '#8b5cf6'];
+  tools.forEach((col, i) => {
+    const scatterX = kickBlast * (i % 2 === 0 ? -18 : 26) * (0.4 + i * 0.14);
+    const scatterY = kickBlast * (Math.sin(i * 1.7) * 28 - i * 5);
+    const rot = kickBlast * (i % 2 === 0 ? -0.45 : 0.6);
+    mctx.save();
+    mctx.translate(WIN_X + 34 + scatterX, WIN_Y + 78 + i * 54 + scatterY);
+    mctx.rotate(rot);
+    roundRect(mctx, -18, -18, 36, 36, 8);
+    mctx.fillStyle = col; mctx.fill();
+    mctx.strokeStyle = '#fffefc'; mctx.lineWidth = 2.5; mctx.stroke();
+    mctx.restore();
+  });
+  mctx.restore();
+
+  // Taskbar along bottom of XtraOS monitor
+  mctx.fillStyle = '#1e293b';
+  mctx.fillRect(0, TASKBAR_Y, MW, MH - TASKBAR_Y);
+  mctx.fillStyle = '#facc15';
+  roundRect(mctx, 18, TASKBAR_Y + 9, 92, 28, 8); mctx.fill();
+  mctx.fillStyle = '#1e293b';
+  mctx.font = 'bold 14px "Comic Sans MS", cursive, sans-serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('XtraOS', 64, TASKBAR_Y + 28);
+
+  // Subtle selection marquee box trying to trap the stickman (4.9 - 6.0s)
+  if (t >= 4.9 && t < 6.05) {
+    const u = clamp((t - 4.9) / 0.85);
+    const bx = lerp(290, 220, u);
+    const by = lerp(230, 175, u);
+    const bw = lerp(20, 235, u);
+    const bh = lerp(20, 275, u);
+    mctx.save();
+    mctx.fillStyle = 'rgba(56,189,248,0.16)';
+    mctx.fillRect(bx, by, bw, bh);
+    mctx.setLineDash([8, 6]);
+    mctx.strokeStyle = '#0284c7';
+    mctx.lineWidth = 3;
+    mctx.strokeRect(bx, by, bw, bh);
+    mctx.restore();
+  }
+
+  // Stickman inside monitor: live 6-stroke drawing first (realT < DRAW_SHIFT), then exact seamless BVH rig!
+  let drawCursorTip = null;
+  if (realT < DRAW_SHIFT) {
+    if (realT >= DRAW_STROKES[0].t0 || realT >= 0.05) {
+      drawCursorTip = drawProgressiveStickman(mctx, homeMonPose, realT, STICK_MON_SC);
+      if (drawCursorTip && drawCursorTip.touching) {
+        drawTraceGlow(mctx, drawCursorTip.tip.x, drawCursorTip.tip.y, realT);
+      }
+      if (realT >= 5.15) {
+        drawSparkShower(mctx, 390, CANVAS_FLOOR_Y - 175, (realT - 5.15) / 0.55, 0.95, 1, '#fef08a', 8);
+      }
+    }
+  } else {
+    let stickVisibleOnMon = t < 14.68 || t >= 28.0;
+    if (stickVisibleOnMon) {
+    let sx = 390, sy = CANVAS_FLOOR_Y, facing = 1, clip = 'avm_think', clipT = 0, loop = false;
+    let sqx = 1, sqy = 1, micro = [], dashDir = 0, blendTo = null;
+
+    if (t < 2.4) {
+      // Drawn stickman waiting calmly in exact upright silhouette
+      sx = 390; sy = CANVAS_FLOOR_Y; clip = 'avm_think'; clipT = 0;
+    } else if (t < 3.65) {
+      // Wakes up right inside exact drawn pose!
+      const lt = t - 2.4;
+      clip = 'avm_think'; clipT = smooth(lt / 1.2) * 0.65;
+      micro = lt < 0.35 ? ['breathe', 'tremble'] : ['breathe', 'headTilt'];
+      const sq = evalImpactSquash(lt, 0.24, 1.07, 0.93);
+      sqx = sq.sx; sqy = sq.sy;
+    } else if (t < 4.9) {
+      // Dodges clicking cursor with playful hop
+      const lt = t - 3.65;
+      const hu = clamp(lt / 0.58);
+      sx = lerp(390, 325, easeOutCubic(clamp(lt / 0.6)));
+      sy = CANVAS_FLOOR_Y - Math.sin(hu * Math.PI) * 76;
+      clip = 'avm_think'; clipT = 0.65;
+    } else if (t < 6.4) {
+      // Dashes out of selection box!
+      const lt = t - 4.9;
+      if (lt < 0.8) {
+        clip = 'avm_react'; clipT = 0.65; sx = 325;
+        micro = ['tremble'];
+      } else {
+        const du = easeOutExpo((lt - 0.8) / 0.55);
+        sx = lerp(325, 535, du);
+        clip = 'dash'; clipT = (lt - 0.8) * 1.9; loop = true; dashDir = 1;
+      }
+    } else if (t < 7.95) {
+      // Punches cursor! (lungePunch)
+      sx = 525; facing = -1;
+      if (t < 6.85) {
+        clip = 'punch2'; clipT = 1.0; loop = true; micro = ['readyBounce'];
+      } else {
+        const mv = STRIKE_MOVES.lungePunch;
+        const u = clamp((t - 6.85) / 0.92);
+        clip = mv.clip; clipT = lerp(mv.start, mv.end, u); loop = false;
+        sx = 525 - easeOutCubic(clamp((t - 6.85) / 0.4)) * 38;
+      }
+    } else if (t < 10.0) {
+      // Moves left and kicks toolbar! (sideKick)
+      facing = -1;
+      if (t < 8.7) {
+        const u = smooth((t - 7.95) / 0.75);
+        sx = lerp(487, 250, u);
+        clip = 'walk'; clipT = (t - 7.95) * 1.3; loop = true;
+      } else {
+        const mv = STRIKE_MOVES.sideKick;
+        const u = clamp((t - 8.7) / 1.05);
+        clip = mv.clip; clipT = lerp(mv.start, mv.end, u); loop = false;
+        sx = 250 - Math.sin(u * Math.PI) * 28;
+      }
+    } else if (t < 11.45) {
+      // Leaps right out of XtraPaint onto the desktop toward XtraPost
+      const u = clamp((t - 10.0) / 1.15);
+      sx = lerp(250, 748, easeOutCubic(u));
+      sy = lerp(CANVAS_FLOOR_Y, MON_FLOOR_Y, u) - Math.sin(u * Math.PI) * 145;
+      clip = 'run'; clipT = (t - 10.0) * 1.5; loop = true; facing = 1;
+      if (u >= 0.95) {
+        clip = 'punch2'; clipT = 1.2;
+      }
+    } else if (t < 13.4) {
+      // Looks back at chasing cursor
+      sx = 748; sy = MON_FLOOR_Y; facing = -1;
+      clip = 'avm_react'; clipT = 0.55;
+      micro = ['tremble'];
+    } else if (t < 14.68) {
+      // Sprints straight into the glowing USB LINK port!
+      const u = easeOutExpo((t - 13.4) / 1.25);
+      sx = lerp(748, USB_PORT_X, u);
+      sy = lerp(MON_FLOOR_Y, USB_PORT_Y + 34, smooth(clamp((t - 13.9) / 0.75)));
+      clip = 'dash'; clipT = (t - 13.4) * 2.1; loop = true; facing = 1; dashDir = 1;
+      sqx = lerp(1.0, 0.35, clamp((t - 14.3) / 0.38));
+      sqy = lerp(1.0, 0.35, clamp((t - 14.3) / 0.38));
+    } else if (t < 28.45) {
+      // Emerges back from USB LINK onto XtraPaint canvas!
+      const u = clamp((t - 28.0) / 0.45);
+      sx = lerp(USB_PORT_X, 390, easeOutCubic(u));
+      sy = lerp(USB_PORT_Y, CANVAS_FLOOR_Y, u) - Math.sin(u * Math.PI) * 120;
+      clip = 'dash'; clipT = u * 1.2; loop = true; facing = -1;
+      sqx = lerp(0.4, 1.0, u); sqy = lerp(0.4, 1.0, u);
+    } else if (t < 29.0) {
+      sx = 390; sy = CANVAS_FLOOR_Y; facing = -1; clip = 'avm_think'; clipT = 0;
+      const sq = evalImpactSquash(t - 28.45, 0.28, 1.2, 0.84);
+      sqx = sq.sx; sqy = sq.sy;
+    } else if (t < 33.0) {
+      // Clean happy hop next to peace star (no arms twisted through head!)
+      sx = 390; sy = CANVAS_FLOOR_Y; facing = -1; clip = 'avm_think'; clipT = 0;
+      if (t >= 31.3 && t < 32.0) {
+        const hu = clamp((t - 31.3) / 0.7);
+        sy -= Math.sin(hu * Math.PI) * 58;
+        sqy = hu < 0.2 || hu > 0.8 ? 1.12 : 0.94;
+        sqx = 1 / Math.sqrt(sqy);
+      } else {
+        micro = ['breathe'];
+      }
+    } else {
+      sx = 390; sy = CANVAS_FLOOR_Y; facing = -1; clip = 'avm_think'; clipT = 0;
+      micro = ['breathe'];
+    }
+
+    // Contact shadow
+    mctx.fillStyle = 'rgba(28,25,23,0.18)';
+    mctx.beginPath();
+    mctx.ellipse(sx, (t >= 10.6 && t < 14.68) ? MON_FLOOR_Y + 2 : CANVAS_FLOOR_Y + 2, 34, 6.5, 0, 0, Math.PI * 2);
+    mctx.fill();
+
+    if (dashDir) {
+      drawSpeedLines(mctx, sx, sy, dashDir, 0.55, STICK_MON_SC * 0.65, 6);
+    }
+
+    const microOut = evalMicroActions(micro, t, Math.max(0, t - 2.4), STICK_MON_SC, facing);
+    mctx.save();
+    mctx.translate(sx + microOut.dx, sy + microOut.dy);
+    mctx.scale(sqx * microOut.sx, sqy * microOut.sy);
+    drawBvhStickman(mctx, clip, quantizeTime(clipT, 'ones', 24), {
+      x: 0, y: 0, scale: STICK_MON_SC, facing,
+      style: 'cellfie',
+      topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+      lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+      loop, blendTo,
+    });
+    mctx.restore();
+    }
+  }
+
+  // VFX popups & spark bursts inside monitor
+  if (t >= 2.4 && t < 3.1) drawSparkShower(mctx, 390, CANVAS_FLOOR_Y - 175, (t - 2.4) / 0.7, 1.2, 1, '#fde047', 10);
+  if (t >= 7.3 && t < 7.8) {
+    drawSmearArc(mctx, 415, CANVAS_FLOOR_Y - 160, (t - 7.3) / 0.5, 1.2, -1, '#fde047');
+    drawShockwave(mctx, 395, CANVAS_FLOOR_Y - 155, (t - 7.35) / 0.45, 1.0, '#f59e0b');
+    drawComicPopup(mctx, 'POW!', 375, CANVAS_FLOOR_Y - 235, (t - 7.35) / 0.6, 0.95, { color: '#f59e0b', size: 64, angle: -0.09 });
+  }
+  if (t >= 9.3 && t < 9.9) {
+    drawSmearArc(mctx, 165, CANVAS_FLOOR_Y - 140, (t - 9.3) / 0.6, 1.35, -1, '#ef4444');
+    drawShockwave(mctx, 140, CANVAS_FLOOR_Y - 135, (t - 9.35) / 0.55, 1.15, '#ef4444');
+    drawSparkShower(mctx, 140, CANVAS_FLOOR_Y - 135, (t - 9.35) / 0.55, 1.1, -1, '#fef08a', 9);
+    drawComicPopup(mctx, 'SMASH!', 195, CANVAS_FLOOR_Y - 250, (t - 9.35) / 0.65, 0.95, { color: '#ef4444', size: 60, angle: 0.08 });
+  }
+  if (t >= 28.4 && t < 28.9) drawDustBurst(mctx, 390, CANVAS_FLOOR_Y, (t - 28.4) / 0.5, 1.05, 7);
+
+  // Peace offering golden star drawn softly beside stickman (30.2s - 42s)
+  if (t >= 30.2) {
+    const su = easeOutExpo(clamp((t - 30.2) / 0.8));
+    const bob = Math.sin(t * 2.6) * 8;
+    drawStar(mctx, 515, CANVAS_FLOOR_Y - 165 + bob, 34 * su, 14 * su, Math.sin(t * 1.4) * 0.14, clamp((t - 30.2) / 0.35));
+    if (t < 31.2) drawSparkShower(mctx, 515, CANVAS_FLOOR_Y - 165, (t - 30.2) / 1.0, 1.1, 1, '#fef08a', 10);
+  }
+
+  // Animated mouse cursor inside monitor (draws stickman live 0..5.5s, then battles & chases!)
+  const cursorOnMon = realT < DRAW_SHIFT || t < 21.7 || t >= 27.6;
+  if (cursorOnMon) {
+    let cx = 560, cy = 270, spin = 0, glow = false;
+    if (realT < DRAW_SHIFT && drawCursorTip && drawCursorTip.tip) {
+      if (realT < 5.15) {
+        cx = drawCursorTip.tip.x;
+        cy = drawCursorTip.tip.y;
+        glow = drawCursorTip.touching;
+      } else {
+        const pu = smooth((realT - 5.15) / (DRAW_SHIFT - 5.15));
+        cx = lerp(drawCursorTip.tip.x, 590, pu);
+        cy = lerp(drawCursorTip.tip.y, 180, pu);
+      }
+    } else if (t < 3.7) {
+      const u = smooth(clamp((t - 1.1) / 2.2));
+      cx = lerp(590, 390, u);
+      cy = lerp(180, 290, u);
+    } else if (t < 4.9) {
+      cx = lerp(390, 290, smooth((t - 3.7) / 1.0));
+      cy = lerp(290, 230, smooth((t - 3.7) / 1.0));
+    } else if (t < 6.0) {
+      const u = clamp((t - 4.9) / 0.85);
+      cx = lerp(290, 455, u);
+      cy = lerp(230, 450, u);
+    } else if (t < 7.35) {
+      cx = lerp(455, 385, smooth((t - 6.0) / 1.0));
+      cy = lerp(450, 285, smooth((t - 6.0) / 1.0));
+    } else if (t < 8.4) {
+      // Knocked spinning!
+      const u = easeOutCubic((t - 7.35) / 0.7);
+      cx = lerp(385, 690, u);
+      cy = lerp(285, 130, u) + Math.sin(u * Math.PI) * -40;
+      spin = u * Math.PI * 5;
+    } else if (t < 13.5) {
+      const u = smooth(clamp((t - 11.4) / 1.8));
+      cx = lerp(690, 620, u);
+      cy = lerp(130, 380, u);
+    } else if (t < 21.7) {
+      // Chases straight toward USB port!
+      const u = easeInOutCubic(clamp((t - 19.6) / 2.0));
+      cx = lerp(620, USB_PORT_X, u);
+      cy = lerp(380, USB_PORT_Y, u);
+      glow = u > 0.25;
+    } else {
+      // Peace offering glide -> draws golden star & parks softly!
+      const u = smooth(clamp((t - 28.0) / 2.3));
+      cx = lerp(USB_PORT_X, 535, u);
+      cy = lerp(USB_PORT_Y, CANVAS_FLOOR_Y - 140, u);
+      if (t >= 31.0) {
+        const pu = smooth(clamp((t - 31.0) / 1.2));
+        cx = lerp(535, 640, pu);
+        cy = lerp(CANVAS_FLOOR_Y - 140, CANVAS_FLOOR_Y - 40, pu);
+      }
+    }
+    drawCursor(mctx, cx, cy, 1.05, glow ? '#bae6fd' : '#ffffff', spin, glow);
+    monTex.needsUpdate = true;
+    return { x: cx, y: cy };
+  }
+  monTex.needsUpdate = true;
+  return null;
+}
+
+// Realistic smartphone (XtraPhone) screen rendering with aurora wallpaper, vector icon glyphs & frosted dock
+const PH_FLOOR_Y = 556;
+function drawPhoneScene(t) {
+  const g = pctx.createLinearGradient(0, 0, PW, PH);
+  g.addColorStop(0, '#0f172a');
+  g.addColorStop(0.45, '#1e3a5f');
+  g.addColorStop(1, '#312e81');
+  pctx.fillStyle = g;
+  pctx.fillRect(0, 0, PW, PH);
+
+  // Soft aurora bokeh glow behind app grid
+  const au1 = pctx.createRadialGradient(PW * 0.22, PH * 0.28, 10, PW * 0.22, PH * 0.28, 190);
+  au1.addColorStop(0, 'rgba(56,189,248,0.34)'); au1.addColorStop(1, 'rgba(56,189,248,0)');
+  pctx.fillStyle = au1; pctx.fillRect(0, 0, PW, PH);
+  const au2 = pctx.createRadialGradient(PW * 0.80, PH * 0.62, 10, PW * 0.80, PH * 0.62, 210);
+  au2.addColorStop(0, 'rgba(245,158,11,0.22)'); au2.addColorStop(1, 'rgba(245,158,11,0)');
+  pctx.fillStyle = au2; pctx.fillRect(0, 0, PW, PH);
+
+  // Realistic status bar (time, signal bars, battery pill)
+  pctx.fillStyle = 'rgba(255,255,255,0.92)';
+  pctx.font = 'bold 14px "Comic Sans MS", cursive, sans-serif';
+  pctx.textAlign = 'left';
+  pctx.fillText('10:42', 22, 34);
+  for (let b = 0; b < 4; b++) {
+    pctx.fillRect(PW - 76 + b * 6, 30 - b * 3, 4, 4 + b * 3);
+  }
+  roundRect(pctx, PW - 44, 22, 24, 12, 3);
+  pctx.strokeStyle = 'rgba(255,255,255,0.85)'; pctx.lineWidth = 1.6; pctx.stroke();
+  pctx.fillStyle = '#4ade80'; pctx.fillRect(PW - 41, 25, 16, 6);
+
+  // High-detail shaded app icon grid with custom vector glyphs (zero copyrighted brands!)
+  const apps = [
+    { name: 'Notes', c0: '#fbbf24', c1: '#d97706', r: 0, c: 0, bt: 18.45, icon: 'notes' },
+    { name: 'Music', c0: '#34d399', c1: '#059669', r: 0, c: 1, bt: 19.05, icon: 'music' },
+    { name: 'Clock', c0: '#60a5fa', c1: '#2563eb', r: 0, c: 2, bt: 19.60, icon: 'clock' },
+    { name: 'Grid',  c0: '#a78bfa', c1: '#6d28d9', r: 1, c: 0, bt: 24.0,  icon: 'grid' },
+    { name: 'Draw',  c0: '#f472b6', c1: '#db2777', r: 1, c: 1, bt: 24.0,  icon: 'draw' },
+    { name: 'Game',  c0: '#22d3ee', c1: '#0284c7', r: 1, c: 2, bt: 24.0,  icon: 'game' },
+  ];
+  apps.forEach(a => {
+    const bx = 66 + a.c * 114;
+    const by = 148 + a.r * 118;
+    let dy = 0, rot = 0;
+    if (t >= a.bt) {
+      const lt = t - a.bt;
+      if (lt < 0.7) { dy = -Math.sin((lt / 0.7) * Math.PI) * 32; rot = Math.sin(lt * 16) * 0.22 * (1 - lt / 0.7); }
+    }
+    pctx.save();
+    pctx.translate(bx, by + dy);
+    pctx.rotate(rot);
+    pctx.shadowColor = 'rgba(0,0,0,0.35)'; pctx.shadowBlur = 10; pctx.shadowOffsetY = 5;
+    roundRect(pctx, -34, -34, 68, 68, 17);
+    const ig = pctx.createLinearGradient(0, -34, 0, 34);
+    ig.addColorStop(0, a.c0); ig.addColorStop(1, a.c1);
+    pctx.fillStyle = ig; pctx.fill();
+    pctx.shadowBlur = 0; pctx.shadowOffsetY = 0;
+    pctx.strokeStyle = 'rgba(255,255,255,0.45)'; pctx.lineWidth = 2; pctx.stroke();
+    // Crisp white glyph inside each icon
+    pctx.fillStyle = '#fffefc'; pctx.strokeStyle = '#fffefc'; pctx.lineWidth = 3;
+    if (a.icon === 'notes') {
+      pctx.fillRect(-16, -12, 32, 4); pctx.fillRect(-16, -2, 24, 4); pctx.fillRect(-16, 8, 28, 4);
+    } else if (a.icon === 'music') {
+      pctx.beginPath(); pctx.arc(-8, 12, 7, 0, Math.PI * 2); pctx.fill();
+      pctx.beginPath(); pctx.arc(10, 8, 7, 0, Math.PI * 2); pctx.fill();
+      pctx.fillRect(-3, -14, 4, 26); pctx.fillRect(15, -18, 4, 26); pctx.fillRect(-3, -16, 22, 5);
+    } else if (a.icon === 'clock') {
+      pctx.beginPath(); pctx.arc(0, 0, 17, 0, Math.PI * 2); pctx.stroke();
+      pctx.beginPath(); pctx.moveTo(0, 0); pctx.lineTo(0, -10); pctx.moveTo(0, 0); pctx.lineTo(8, 4); pctx.stroke();
+    } else if (a.icon === 'grid') {
+      for (let gx = -12; gx <= 4; gx += 16) for (let gy = -12; gy <= 4; gy += 16) roundRect(pctx, gx, gy, 11, 11, 3), pctx.fill();
+    } else if (a.icon === 'draw') {
+      pctx.beginPath(); pctx.moveTo(-14, 14); pctx.quadraticCurveTo(-4, -18, 14, -12); pctx.stroke();
+      pctx.beginPath(); pctx.arc(12, -10, 4, 0, Math.PI * 2); pctx.fill();
+    } else if (a.icon === 'game') {
+      roundRect(pctx, -17, -10, 34, 20, 8); pctx.stroke();
+      pctx.beginPath(); pctx.arc(9, 0, 3, 0, Math.PI * 2); pctx.fill();
+      pctx.fillRect(-11, -2, 10, 4); pctx.fillRect(-8, -5, 4, 10);
+    }
+    pctx.fillStyle = '#f8fafc';
+    pctx.font = 'bold 13px "Comic Sans MS", cursive, sans-serif';
+    pctx.textAlign = 'center';
+    pctx.fillText(a.name, 0, 52);
+    pctx.restore();
+  });
+
+  // Frosted glass dock + 4 miniature dock app icons + subtle diagonal screen glass sheen
+  pctx.fillStyle = 'rgba(255,255,255,0.16)';
+  roundRect(pctx, 20, PH_FLOOR_Y + 6, PW - 40, 84, 26); pctx.fill();
+  pctx.strokeStyle = 'rgba(255,255,255,0.28)'; pctx.lineWidth = 1.5; pctx.stroke();
+  ['#22c55e', '#38bdf8', '#f97316', '#facc15'].forEach((col, i) => {
+    roundRect(pctx, 42 + i * 74, PH_FLOOR_Y + 24, 48, 48, 13);
+    pctx.fillStyle = col; pctx.fill();
+  });
+  pctx.fillStyle = 'rgba(250,204,21,0.20)';
+  pctx.fillRect(0, PH_FLOOR_Y + 2, PW, 3);
+  const sheen = pctx.createLinearGradient(0, 0, PW, PH * 0.65);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.09)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+  pctx.fillStyle = sheen;
+  pctx.beginPath(); pctx.moveTo(0, 0); pctx.lineTo(PW * 0.55, 0); pctx.lineTo(0, PH * 0.45); pctx.closePath(); pctx.fill();
+
+  // Stickman inside phone (17.0s - 26.2s)
+  if (t >= 17.0 && t < 26.2) {
+    let sx = PW / 2, sy = PH_FLOOR_Y, facing = -1, clip = 'avm_think', clipT = 0, loop = false;
+    let sqx = 1, sqy = 1, dashDir = 0;
+
+    if (t < 17.7) {
+      const u = clamp((t - 17.0) / 0.7);
+      sy = lerp(PH - 20, PH_FLOOR_Y, easeOutExpo(u)) - Math.sin(u * Math.PI) * 90;
+      clip = 'avm_think'; clipT = 0;
+      sqx = lerp(0.4, 1.0, u); sqy = lerp(0.4, 1.0, u);
+    } else if (t < 20.5) {
+      // Playfully hops across the phone app tiles!
+      const lt = t - 17.7;
+      sx = lerp(70, PW - 70, 0.5 + 0.45 * Math.sin(lt * 1.9));
+      sy = PH_FLOOR_Y - Math.abs(Math.sin(lt * 3.8)) * 125;
+      clip = 'walk'; clipT = lt * 1.6; loop = true;
+      facing = Math.cos(lt * 1.9) >= 0 ? 1 : -1;
+    } else if (t < 23.4) {
+      // Spots cyan cursor entering phone!
+      sx = PW * 0.36; sy = PH_FLOOR_Y; facing = 1;
+      clip = 'avm_react'; clipT = 0.6;
+    } else if (t < 24.7) {
+      // Punches cursor ZAP!
+      sx = PW * 0.38; facing = 1;
+      const mv = STRIKE_MOVES.lungePunch;
+      const u = clamp((t - 23.4) / 0.95);
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, u);
+    } else {
+      // Zips down into phone USB port back to monitor!
+      const u = easeOutExpo(clamp((t - 24.7) / 1.4));
+      sx = lerp(PW * 0.38, PW * 0.5, u);
+      sy = lerp(PH_FLOOR_Y, PH - 20, u);
+      clip = 'dash'; clipT = u * 1.6; loop = true; dashDir = 1;
+      sqx = lerp(1.0, 0.35, clamp((t - 25.6) / 0.55));
+      sqy = lerp(1.0, 0.35, clamp((t - 25.6) / 0.55));
+    }
+
+    pctx.save();
+    pctx.translate(sx, sy);
+    pctx.scale(sqx, sqy);
+    drawBvhStickman(pctx, clip, quantizeTime(clipT, 'ones', 24), {
+      x: 0, y: 0, scale: STICK_PH_SC, facing,
+      style: 'cellfie',
+      topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+      lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+      loop,
+    });
+    pctx.restore();
+  }
+
+  // Phone VFX bursts
+  if (t >= 17.0 && t < 17.65) drawSparkShower(pctx, PW / 2, PH_FLOOR_Y - 80, (t - 17.0) / 0.65, 1.0, 1, '#fde047', 10);
+  if (t >= 18.45 && t < 19.0) drawComicPopup(pctx, 'BOING!', 120, 96, (t - 18.45) / 0.55, 0.72, { color: '#f59e0b', size: 46, angle: -0.08 });
+  if (t >= 23.95 && t < 24.55) {
+    drawShockwave(pctx, PW * 0.66, PH_FLOOR_Y - 125, (t - 23.95) / 0.6, 0.9, '#38bdf8');
+    drawComicPopup(pctx, 'ZAP!', PW * 0.6, PH_FLOOR_Y - 210, (t - 24.0) / 0.55, 0.78, { color: '#38bdf8', size: 52, angle: 0.08 });
+  }
+
+  // Cyan cursor inside phone (22.8s - 27.1s)
+  if (t >= 22.8 && t < 27.1) {
+    let cx = PW * 0.5, cy = PH - 40, spin = 0;
+    if (t < 24.0) {
+      const u = easeOutCubic((t - 22.8) / 1.1);
+      cx = lerp(PW * 0.5, PW * 0.66, u);
+      cy = lerp(PH - 40, PH_FLOOR_Y - 120, u);
+    } else if (t < 25.4) {
+      const u = easeOutCubic((t - 24.0) / 0.75);
+      cx = lerp(PW * 0.66, PW * 0.76, u);
+      cy = lerp(PH_FLOOR_Y - 120, 120, u);
+      spin = u * Math.PI * 4;
+    } else {
+      const u = easeInOutCubic((t - 25.4) / 1.6);
+      cx = lerp(PW * 0.76, PW * 0.5, u);
+      cy = lerp(120, PH - 20, u);
+    }
+    drawCursor(pctx, cx, cy, 0.95, '#bae6fd', spin, true);
+  }
+  phTex.needsUpdate = true;
+}
+
+// Drive glowing 3D energy orb travelling along the physical USB-C cable!
+function updateUsbTransfer(t) {
+  let active = false;
+  let u = 0;
+  let col = 0xfde047;
+  let halo = 0xfacc15;
+  if (t >= 14.68 && t < 17.0) {
+    active = true;
+    u = easeInOutCubic((t - 14.68) / 2.32);
+    col = 0xfde047; halo = 0xfacc15;
+  } else if (t >= 21.7 && t < 22.85) {
+    active = true;
+    u = easeInOutCubic((t - 21.7) / 1.15);
+    col = 0xe0f2fe; halo = 0x38bdf8;
+  } else if (t >= 26.05 && t < 28.0) {
+    active = true;
+    u = 1 - easeInOutCubic((t - 26.05) / 1.95);
+    col = 0xfde047; halo = 0xfacc15;
+  }
+  travelOrb.visible = active;
+  if (active) {
+    travelOrb.position.copy(usbCurve.getPointAt(clamp(u)));
+    travelOrbMat.color.setHex(col);
+    travelHaloMat.color.setHex(halo);
+    usbGlowMat.color.setHex(halo);
+    usbGlowMat.opacity = 0.28 + Math.sin(t * 28) * 0.14;
+    const s = 1 + Math.sin(t * 32) * 0.16;
+    travelOrb.scale.setScalar(s);
+  } else {
+    usbGlowMat.opacity = 0;
+  }
+}
+
+// Exact 3D Law-of-Cosines 2-bone IK keeping Pi's hands solidly on the desk mouse / desk edge.
+const ikShoulderW = new THREE.Vector3();
+const ikDir = new THREE.Vector3();
+const ikPole = new THREE.Vector3();
+const ikElbowW = new THREE.Vector3();
+const ikUpperDir = new THREE.Vector3();
+const ikForeDir = new THREE.Vector3();
+const ikParentQ = new THREE.Quaternion();
+const ikLocalDir = new THREE.Vector3();
+const DOWN_AXIS = new THREE.Vector3(0, -1, 0);
+const mouseTargetW = new THREE.Vector3();
+const leftHandTargetW = new THREE.Vector3();
+
+function solveArmIK(arm, targetWorld, poleX, poleY, poleZ) {
+  const L1 = 0.48;
+  const L2 = 0.52;
+  pi.root.updateMatrixWorld(true);
+  arm.shoulderJoint.getWorldPosition(ikShoulderW);
+  ikDir.subVectors(targetWorld, ikShoulderW);
+  const distRaw = ikDir.length();
+  const d = clamp(distRaw, 0.14, L1 + L2 - 0.01);
+  if (distRaw > 1e-5) ikDir.divideScalar(distRaw);
+  else ikDir.set(0, -1, 0);
+
+  ikPole.set(poleX, poleY, poleZ);
+  ikPole.addScaledVector(ikDir, -ikPole.dot(ikDir));
+  if (ikPole.lengthSq() < 1e-5) ikPole.set(0, -1, 0);
+  ikPole.normalize();
+
+  const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  ikElbowW.copy(ikShoulderW)
+    .addScaledVector(ikDir, L1 * cosA)
+    .addScaledVector(ikPole, L1 * sinA);
+
+  arm.shoulderJoint.parent.getWorldQuaternion(ikParentQ).invert();
+  ikUpperDir.subVectors(ikElbowW, ikShoulderW).normalize();
+  ikLocalDir.copy(ikUpperDir).applyQuaternion(ikParentQ).normalize();
+  arm.shoulderJoint.quaternion.setFromUnitVectors(DOWN_AXIS, ikLocalDir);
+
+  arm.shoulderJoint.updateMatrixWorld(true);
+  arm.shoulderJoint.getWorldQuaternion(ikParentQ).invert();
+  ikForeDir.subVectors(targetWorld, ikElbowW).normalize();
+  ikLocalDir.copy(ikForeDir).applyQuaternion(ikParentQ).normalize();
+  arm.elbowJoint.quaternion.setFromUnitVectors(DOWN_AXIS, ikLocalDir);
+  arm.wristJoint.rotation.set(0.18, 0, 0);
+  pi.root.updateMatrixWorld(true);
+}
+
+let prevMs = performance.now();
+const startMs = prevMs;
+let done = false;
+window.__sceneReady = true;
+
+function animate(now) {
+  const dt = Math.min(0.05, Math.max(0.008, (now - prevMs) / 1000));
+  prevMs = now;
+  const realT = Math.max(0, (now - startMs) / 1000);
+  const storyT = realT - DRAW_SHIFT;
+
+  const monCursor = drawMonitorScene(storyT, realT);
+  drawPhoneScene(storyT);
+  updateUsbTransfer(storyT);
+
+  // Move the real 3D mouse in 1:1 physical sync with the live drawing cursor on XtraPaint!
+  let mx = MOUSE_HOME_X;
+  let mz = MOUSE_HOME_Z;
+  if (monCursor) {
+    mx = clamp(MOUSE_HOME_X + ((monCursor.x / MW) - 0.42) * 0.22, MOUSE_HOME_X - 0.14, MOUSE_HOME_X + 0.14);
+    mz = clamp(MOUSE_HOME_Z + ((monCursor.y / MH) - 0.50) * 0.18, MOUSE_HOME_Z - 0.12, MOUSE_HOME_Z + 0.12);
+  }
+  mouseBody.position.set(mx, DESK_TOP + 0.036, mz);
+
+  // Seat existing 3D Pi cleanly with energetic bobbing, springy surprise jolts & front-camera smiles!
+  piBang.visible = false;
+  pi.setPosition(CHAIR_X, 0, CHAIR_Z);
+  // Subtle turn slightly toward camera during front 3/4 angles so both eyes & big grin shine!
+  const lookCamAmt =
+    (realT >= 5.6 && realT < 11.2)
+      ? Math.sin(clamp((realT - 5.6) / 5.6) * Math.PI) * 0.36
+      : (realT >= 39.2 && realT < 47.0)
+      ? Math.sin(clamp((realT - 39.2) / 7.8) * Math.PI) * 0.42
+      : 0.0;
+  chairGroup.rotation.y = -lookCamAmt;
+  pi.setFacing(Math.PI * 0.48 - lookCamAmt);
+  pi.setAction('idle', realT, dt);
+  pi.rig.pelvis.position.y = 0.69;
+  pi.rig.pelvis.rotation.set(0, 0, 0);
+
+  // Energetic torso groove + surprise lean-back recoils on POW!, SMASH!, and USB escape '!'
+  let jolt = 0;
+  if (storyT >= 7.30 && storyT < 7.85) jolt = -Math.sin(((storyT - 7.30) / 0.55) * Math.PI) * 0.22;
+  if (storyT >= 9.30 && storyT < 9.95) jolt = -Math.sin(((storyT - 9.30) / 0.65) * Math.PI) * 0.26;
+  if (storyT >= 12.6 && storyT < 14.5) jolt = -Math.sin(clamp((storyT - 12.6) / 0.5) * Math.PI) * 0.20;
+  const groove = realT < 5.3 ? Math.sin(realT * 7.2) * 0.032 : Math.sin(realT * 5.0) * 0.022;
+  const baseLean = realT < 5.3 ? 0.14 : (storyT >= 12.6 && storyT < 15.0 ? 0.04 : 0.11);
+  pi.rig.torso.rotation.x = baseLean + groove + jolt;
+  pi.rig.headGroup.rotation.x = -groove * 1.4 - jolt * 0.6 + (realT >= 39.5 && realT < 44.5 ? Math.sin(realT * 8.5) * 0.065 : 0);
+  pi.rig.headGroup.rotation.y = -lookCamAmt * 0.45;
+  pi.rig.headGroup.rotation.z = Math.sin(realT * 4.2) * 0.035;
+
+  pi.rig.leftLeg.hipJoint.rotation.set(-Math.PI * 0.48, 0, -0.06);
+  pi.rig.leftLeg.kneeJoint.rotation.set(Math.PI * 0.48, 0, 0);
+  pi.rig.leftLeg.footJoint.rotation.set(0, 0, 0);
+  pi.rig.rightLeg.hipJoint.rotation.set(-Math.PI * 0.48, 0, 0.06);
+  pi.rig.rightLeg.kneeJoint.rotation.set(Math.PI * 0.48, 0, 0);
+  pi.rig.rightLeg.footJoint.rotation.set(0, 0, 0);
+  pi.snapToGround(0);
+
+  // Anatomical right hand (rig.leftArm, nearest camera!) grips & moves the real 3D mouse.
+  mouseTargetW.set(mx, DESK_TOP + 0.068, mz);
+  solveArmIK(pi.rig.leftArm, mouseTargetW, 0.18, -0.92, 0.38);
+
+  // Far/left hand (rig.rightArm) rests casually on the desk edge.
+  leftHandTargetW.set(-1.32, DESK_TOP + 0.045, -0.08);
+  solveArmIK(pi.rig.rightArm, leftHandTargetW, 0.18, -0.92, -0.34);
+
+  if (realT < 5.15) {
+    pi.updateEyes('thinking', realT, 0.30, 0.12);
+  } else if (storyT < 3.8) {
+    pi.updateEyes('happy', realT, lookCamAmt > 0.1 ? 0.0 : 0.28, 0.10);
+  } else if (storyT < 12.4) {
+    pi.updateEyes('curious', realT, 0.28, 0.1);
+  } else if (storyT < 15.0) {
+    pi.updateEyes('shocked', realT, 0.34, 0.14);
+    if (storyT >= 12.6 && storyT < 14.3) placeAbovePiHead(piBang, 0.56, 0.24);
+  } else if (storyT < 28.0) {
+    pi.updateEyes('thinking', realT, 0.40, 0.04);
+  } else if (storyT < 31.8) {
+    pi.updateEyes('happy', realT, 0.24, 0.12);
+  } else {
+    pi.updateEyes('laughing', realT, lookCamAmt > 0.1 ? 0.0 : 0.20, 0.12);
+  }
+
+  setCamera(storyT);
+  renderer.render(scene, camera);
+
+  if (realT >= DURATION) {
+    if (!done) { done = true; window.Studio?.nextScene(); }
+    return;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+

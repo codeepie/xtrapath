@@ -1,0 +1,16 @@
+{
+  "name": "Cellfie Camera & FX Showcase",
+  "studio": "XtraAnim MovieStudio Pro",
+  "version": "1.0.0",
+  "fps": 24,
+  "aspectRatio": "16:9",
+  "scenes": [
+    {
+      "sceneNum": "01",
+      "title": "Cinema Cuts, Afterimages, Sparks & Cracks",
+      "engine": "custom_html",
+      "path": "scenes/01-camera-fx"
+    }
+  ]
+}
+

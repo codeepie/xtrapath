@@ -35,6 +35,11 @@ class AIRefineRequest(BaseModel):
     target_type: Optional[str] = "canvas"
     user_api_key: Optional[str] = None
 
+class AIChatRequest(BaseModel):
+    messages: List[Dict[str, Any]]
+    context: Optional[Dict[str, Any]] = None
+    user_api_key: Optional[str] = None
+
 SYSTEM_PROMPT = """
 You are XtraPath AI, an expert computational science, physics simulation, mathematical diagram, and creative animation generator.
 The user wants an interactive animation, simulation, or diagram for their educational or research lesson.
@@ -49,16 +54,37 @@ STRICT GENERATION RULES:
 7. Return ONLY the code inside markdown code fences: ```javascript ... ``` or ```html ... ``` or ```xml ... ```. Include a brief 1-2 sentence explanation before or after the code block.
 """
 
+GRAPH_SYSTEM_PROMPT = """You are XtraGraph's mathematics and graphing assistant.
+Explain briefly in plain text, without Markdown or LaTeX math markup.
+Return ONLY a valid JSON object matching this schema:
+{
+  "reply": "Clear, concise mathematical explanation or answer",
+  "expressions": ["array of at most 6 plain math expressions to add to graph, e.g. 'x^2 + y^2 = 9'"]
+}
+If no new curve or equation needs to be added, return "expressions": [].
+Rules for expressions:
+- Return at most 6 expressions, each under 500 characters, using plain mathjs syntax (NOT LaTeX backslashes).
+- Only use slider parameters (a, b, c, k, m, n) that are already present in active sliders context, or use concrete numbers.
+- Explicit: y = f(x) or f(x) = ...
+- Implicit: x^2 + y^2 = 25
+- Polar: r = 2*cos(3*theta)
+- Parametric: (3*cos(t), 3*sin(t))
+- 3D surface: z = sin(x)*cos(y)
+- Calculus: derivative(x^3, x), integral(cos(t), t, 0, x), sum(j^2, j, 1, 10)
+- Inequalities: y <= sin(x), x^2 + y^2 < 16
+Return raw JSON with NO markdown code fences or other text."""
+
 @router.get("/status")
 async def get_ai_status():
     """Returns AI readiness status and available features."""
-    has_key = bool(os.environ.get("GEMINI_API_KEY") or DEFAULT_GEMINI_KEY)
+    has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY") or DEFAULT_GEMINI_KEY)
     return {
         "success": True,
         "available": has_key,
+        "configured": has_key,
         "provider": "google_gemini",
         "default_model": CANDIDATE_MODELS[0],
-        "supported_engines": ["canvas", "p5", "threejs", "svg", "mermaid"],
+        "supported_engines": ["canvas", "p5", "threejs", "svg", "mermaid", "graph"],
         "free_tier": True
     }
 
@@ -184,3 +210,85 @@ Provide the complete updated and improved runnable code inside a ``` code block.
                 continue
 
     return {"success": False, "error": "Unable to refine animation code at this moment."}
+
+@router.post("/chat")
+async def chat_with_graph_ai(req: AIChatRequest):
+    """Interactive mathematics & graphing assistant for XtraGraph."""
+    import json
+    from fastapi.responses import JSONResponse
+
+    api_key = (req.user_api_key or "").strip() or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or DEFAULT_GEMINI_KEY
+    if not api_key:
+        return JSONResponse(
+            status_code=503,
+            content={"error": "AI is not configured. Set GEMINI_API_KEY or OPENAI_API_KEY on the server.", "code": "AI_NOT_CONFIGURED"}
+        )
+
+    if not req.messages:
+        return JSONResponse(status_code=400, content={"error": "Conversation messages are required."})
+
+    # Build context summary
+    context_str = ""
+    if req.context:
+        exprs = [e.get("text") for e in req.context.get("expressions", []) if isinstance(e, dict) and e.get("text")]
+        params = req.context.get("parameters", {})
+        dim = req.context.get("dimension", "2d")
+        context_str = f"\nCurrent Graph Context: dimension={dim}, active expressions={exprs}, sliders={params}"
+
+    last_user_msg = ""
+    history_snippets = []
+    for m in req.messages[-6:]:
+        role = m.get("role", "user")
+        content = m.get("content", "")
+        if role == "user":
+            last_user_msg = content
+            history_snippets.append(f"User: {content}")
+        else:
+            history_snippets.append(f"Assistant: {content}")
+
+    prompt_body = f"{GRAPH_SYSTEM_PROMPT}\n{context_str}\n\nRecent Conversation:\n" + "\n".join(history_snippets)
+    prompt_body += f"\n\nRespond to the latest request: '{last_user_msg}'. Output JSON with 'reply' and 'expressions'."
+
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt_body}]}],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 2048,
+            "responseMimeType": "application/json"
+        }
+    }
+
+    async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        for model in CANDIDATE_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            try:
+                resp = await client.post(url, json=payload)
+                if resp.status_code == 200:
+                    raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    try:
+                        data = json.loads(raw_text)
+                        reply = str(data.get("reply", "Here is the result.")).strip()
+                        raw_exprs = data.get("expressions", [])
+                        if not isinstance(raw_exprs, list):
+                            raw_exprs = []
+                        expressions = [str(x).strip() for x in raw_exprs if str(x).strip()]
+                        return {"reply": reply, "expressions": expressions}
+                    except Exception:
+                        # Fallback parsing
+                        match = re.search(r'\{[\s\S]*"reply"[\s\S]*\}', raw_text)
+                        if match:
+                            try:
+                                data = json.loads(match.group(0))
+                                return {
+                                    "reply": str(data.get("reply", raw_text[:200])),
+                                    "expressions": list(data.get("expressions", []))
+                                }
+                            except Exception:
+                                pass
+                        return {"reply": raw_text[:300], "expressions": []}
+                elif resp.status_code == 429:
+                    continue
+            except Exception:
+                continue
+
+    return JSONResponse(status_code=502, content={"error": "Could not reach the AI provider or rate limit reached. Please try again."})

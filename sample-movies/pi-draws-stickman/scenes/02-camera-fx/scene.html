@@ -1,0 +1,70 @@
+<script>window.__sceneReady = false;</script>
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; overflow: hidden; background: #141210; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { createCellfieStage } from '/engines/cartoon_studio/cellfieDirector.js?v=9';
+
+const DURATION = 12;
+
+const stage = createCellfieStage(document.getElementById('c'), {
+  duration: DURATION,
+  paper: 'sunset',
+  handheld: 0.45,
+  watermark: 'made by @xtrapath',
+  camera: [
+    { at: 0.0, shot: 'wide', cut: true },
+    { at: 1.9, shot: 'medium', target: 'goon1', cut: true },
+    { at: 3.1, shot: 'closeUp', target: 'midpoint', dur: 0.45, pushZoom: 0.14, pushDur: 1.4 },
+    { at: 4.55, shot: 'medium', target: 'midpoint', dur: 0.55 },
+    { at: 6.1, shot: 'dutchRight', target: 'midpoint', whip: true, dur: 0.28 },
+    { at: 7.5, shot: 'medium', target: 'hero', dur: 0.45 },
+    { at: 8.6, shot: 'wide', dur: 0.75 },
+  ],
+  actors: {
+    hero: { theme: 'heroGold', startX: -0.08, facing: 1, action: 'dash', layer: 2 },
+    goon1: { theme: 'goonSlate', startX: 1.06, facing: -1, action: 'dash', scale: 0.96, showAt: 1.8, layer: 1 },
+    goon2: { theme: 'goonInk', startX: 1.12, facing: -1, action: 'dash', scale: 0.96, showAt: 5.0, layer: 0 },
+  },
+  beats: [
+    { at: 0.0, dur: 0.72, actor: 'hero', action: 'dash', toX: 0.24, sfx: 'whoosh' },
+    { at: 0.72, dur: 1.18, actor: 'hero', action: 'walk', toX: 0.36 },
+    { at: 0.2, type: 'sfx', sfx: 'dhol' },
+    { at: 1.8, dur: 1.15, actor: 'goon1', action: 'dash', toX: 0.48, sfx: 'whoosh' },
+    { at: 2.95, actor: 'goon1', action: 'readyBounce' },
+    { at: 3.1, actor: 'hero', action: 'guard' },
+
+    // Heavy lunge punch with close-up, anime impactFrame, sparks & groundCrack #1
+    {
+      at: 4.05, type: 'hit', actor: 'hero', target: 'goon1',
+      move: 'lungePunch', speed: 1.0, toX: 0.415,
+      hitstop: 0.12, shake: 16, zoom: 0.12, crack: true, impactFrame: true,
+      fxColor: '#f59e0b', sparkColor: '#fef08a', sparkCount: 12,
+      text: 'SMASH!', textColor: '#f59e0b',
+      launch: { vx: 520, vy: -390, g: 1020, bounce: 0.45, drag: 3.2, spin: 7.6 }, sfx: 'boom',
+    },
+
+    // Whip-pan dutch angle into flying sideKick with crimson sparks & groundCrack #2
+    { at: 5.0, dur: 1.2, actor: 'goon2', action: 'dash', toX: 0.56, sfx: 'stomp' },
+    {
+      at: 6.85, type: 'hit', actor: 'hero', target: 'goon2',
+      move: 'sideKick', speed: 1.0, toX: 0.466,
+      hitstop: 0.14, shake: 19, zoom: 0.14, crack: true, impactFrame: true,
+      fxColor: '#dc2626', sparkColor: '#fecaca', sparkCount: 14,
+      text: 'DHISHUM!', textColor: '#dc2626',
+      launch: { vx: 840, vy: -470, g: 820, bounce: 0.42, spin: -8.6 }, sfx: 'kick',
+    },
+
+    // Pull back to wide finale revealing both persisting floor cracks
+    { at: 8.6, dur: 1.2, actor: 'hero', action: 'walk', toX: 0.39 },
+    { at: 9.8, actor: 'hero', action: 'idle' },
+    { at: 9.8, type: 'sfx', sfx: 'dhol' },
+  ],
+});
+
+stage.play();
+</script>
+

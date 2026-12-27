@@ -1,0 +1,383 @@
+<script>window.__sceneReady = false;</script>
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; overflow: hidden; background: #1c1917; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { drawBvhStickman } from '/engines/cartoon_studio/bvhStickmanBank.js?v=9';
+
+const DURATION = 20;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { const x = clamp(t); return x * x * (3 - 2 * x); };
+const easeOutExpo = t => { const x = clamp(t); return x >= 1 ? 1 : 1 - Math.pow(2, -9 * x); };
+
+function applyHitstop(t, hits) {
+  let out = t, flash = 0;
+  for (const [hs, hd] of hits) {
+    if (out >= hs && out < hs + hd) return { t: hs, frozen: true, flash: 1 - (out - hs) / hd };
+    if (out >= hs + hd) out -= hd;
+  }
+  return { t: out, frozen: false, flash };
+}
+
+// 100% original synthesized mass-cinema SFX (dhol thumps, glint ting, wind, punch booms)
+try {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const ac = new AC();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t0 = ac.currentTime;
+    const tone = (start, dur, f0, f1, type = 'sine', vol = 0.16) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t0 + start);
+      o.frequency.exponentialRampToValueAtTime(Math.max(22, f1), t0 + start + dur);
+      g.gain.setValueAtTime(0.001, t0 + start);
+      g.gain.linearRampToValueAtTime(vol, t0 + start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+      o.connect(g).connect(ac.destination);
+      o.start(t0 + start); o.stop(t0 + start + dur + 0.03);
+    };
+    // Slow-mo dhol-style entry bass beats
+    for (const bt of [0.3, 1.35, 2.4, 3.45, 4.5]) tone(bt, 0.28, 125, 46, 'triangle', 0.20);
+    // Sunglasses glint 'ting!'
+    tone(4.75, 0.35, 2093, 2637, 'sine', 0.09);
+    // Action beats
+    tone(6.2, 0.25, 160, 48, 'sawtooth', 0.14);    // goons arrive stomp
+    tone(10.05, 0.32, 220, 36, 'square', 0.22);    // PUNCH 1 BOOM!
+    tone(10.35, 0.45, 680, 140, 'sine', 0.10);     // launch whistle 1
+    tone(12.95, 0.35, 195, 32, 'sawtooth', 0.24);  // KICK 2 BOOM!
+    tone(13.25, 0.50, 740, 130, 'sine', 0.11);     // launch whistle 2
+    tone(15.6, 0.65, 110, 55, 'triangle', 0.20);   // finale bass drop
+    tone(16.0, 0.42, 2093, 3136, 'sine', 0.08);    // final shades glint
+  }
+} catch (_) {}
+
+// Warm golden-hour Cellfie paper backdrop
+const paper = document.createElement('canvas');
+const pctx = paper.getContext('2d');
+function buildPaper(w, h) {
+  paper.width = w; paper.height = h;
+  const g = pctx.createRadialGradient(w * 0.52, h * 0.42, w * 0.06, w * 0.5, h * 0.5, w * 0.78);
+  g.addColorStop(0, '#f3dec1'); // warm golden sunset glow
+  g.addColorStop(0.45, '#d5bfa0');
+  g.addColorStop(0.82, '#aa967d');
+  g.addColorStop(1, '#7c6b58');
+  pctx.fillStyle = g; pctx.fillRect(0, 0, w, h);
+
+  // Vintage paper grain
+  let seed = 108;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 4500; i++) {
+    pctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,235,0.045)' : 'rgba(28,25,23,0.04)';
+    pctx.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+  pctx.strokeStyle = 'rgba(28,25,23,0.06)';
+  pctx.lineWidth = Math.max(1, w / 960);
+  for (let i = 0; i < 14; i++) {
+    pctx.beginPath(); pctx.moveTo(rand() * w, rand() * h); pctx.lineTo(rand() * w, rand() * h); pctx.stroke();
+  }
+}
+
+// Deterministic floating dust/petals for Bollywood wind
+const DUST = Array.from({ length: 42 }, (_, i) => ({
+  x: (i * 197.3) % 1280,
+  y: (i * 93.7) % 560 + 80,
+  r: 1.8 + (i % 4) * 1.1,
+  sp: 55 + (i % 6) * 28,
+  col: i % 5 === 0 ? 'rgba(220,38,38,0.45)' : 'rgba(255,245,215,0.52)',
+}));
+
+function resize() {
+  canvas.width = Math.max(1, Math.round(window.innerWidth * (window.devicePixelRatio || 1)));
+  canvas.height = Math.max(1, Math.round(window.innerHeight * (window.devicePixelRatio || 1)));
+  buildPaper(canvas.width, canvas.height);
+}
+resize();
+window.addEventListener('resize', resize);
+
+function drawScarf(neckX, neckY, t, S, windBoost = 1) {
+  ctx.save();
+  const len = (108 + windBoost * 34) * S;
+  const w1 = Math.sin(t * 7.2) * 14 * S * windBoost;
+  const w2 = Math.cos(t * 9.5 + 0.8) * 22 * S * windBoost;
+  // White sticker outline behind scarf
+  const drawPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(neckX, neckY - 2 * S);
+    ctx.bezierCurveTo(
+      neckX - len * 0.36, neckY + w1 - 6 * S,
+      neckX - len * 0.72, neckY + w2 + 8 * S,
+      neckX - len, neckY + w2 - 8 * S
+    );
+  };
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#fffefc';
+  ctx.lineWidth = 17 * S;
+  drawPath(); ctx.stroke();
+  // Rich crimson Bollywood scarf
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 11 * S;
+  drawPath(); ctx.stroke();
+  // Inner highlight fold
+  ctx.strokeStyle = 'rgba(254,202,202,0.5)';
+  ctx.lineWidth = 3 * S;
+  drawPath(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawShades(headX, headY, S, glintAmt = 0) {
+  ctx.save();
+  ctx.translate(headX + 4 * S, headY - 2 * S);
+  // Crisp aviator lenses
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = Math.max(1.2, 2.0 * S);
+  ctx.beginPath();
+  ctx.roundRect(-14 * S, -6 * S, 13 * S, 10 * S, 3 * S);
+  ctx.roundRect(2 * S, -6 * S, 13 * S, 10 * S, 3 * S);
+  ctx.fill(); ctx.stroke();
+  // Bridge
+  ctx.strokeStyle = '#eab308';
+  ctx.lineWidth = Math.max(1.2, 2.0 * S);
+  ctx.beginPath(); ctx.moveTo(-1 * S, -2 * S); ctx.lineTo(2 * S, -2 * S); ctx.stroke();
+  // Classic Bollywood star-glint!
+  if (glintAmt > 0.01) {
+    ctx.save();
+    ctx.translate(10 * S, -4 * S);
+    ctx.scale(glintAmt, glintAmt);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? 18 * S : 4 * S;
+      const a = (i / 8) * Math.PI * 2;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawShockwave(x, y, prog, S, col = '#f59e0b') {
+  if (prog <= 0 || prog >= 1) return;
+  const r = lerp(28, 175, easeOutExpo(prog)) * S;
+  const a = 1 - prog;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,252,235,${a * 0.9})`;
+  ctx.lineWidth = Math.max(2, a * 12 * S);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.globalAlpha = a * 0.9;
+  ctx.lineWidth = Math.max(2, a * 6 * S);
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2 + 0.12;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(ang) * r * 0.55, y + Math.sin(ang) * r * 0.55);
+    ctx.lineTo(x + Math.cos(ang) * r * 1.25, y + Math.sin(ang) * r * 1.25);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const startMs = performance.now();
+let done = false;
+window.__sceneReady = true;
+
+function animate(now) {
+  const realT = Math.max(0, (now - startMs) / 1000);
+  const hs = applyHitstop(realT, [[10.05, 0.12], [12.95, 0.13]]);
+  const t = hs.t;
+
+  const W = canvas.width, H = canvas.height;
+  const S = Math.min(W / 1280, H / 720) * 1.18;
+  const floorY = H * 0.77;
+
+  // Dynamic camera punch-in & shake
+  let shX = 0, shY = 0, camZ = 1.0;
+  if (realT > 10.05 && realT < 10.6) {
+    const d = 1 - (realT - 10.05) / 0.55;
+    shX = Math.sin(realT * 120) * 14 * d * S; shY = Math.cos(realT * 105) * 10 * d * S;
+    camZ = 1 + 0.065 * d;
+  } else if (realT > 12.95 && realT < 13.55) {
+    const d = 1 - (realT - 12.95) / 0.60;
+    shX = Math.sin(realT * 115) * 16 * d * S; shY = Math.cos(realT * 98) * 11 * d * S;
+    camZ = 1 + 0.075 * d;
+  } else if (t < 5.0) {
+    camZ = lerp(1.06, 1.0, smooth(t / 5.0)); // dramatic entry pull-back
+  }
+
+  ctx.drawImage(paper, 0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W * 0.5 + shX, H * 0.5 + shY);
+  ctx.scale(camZ, camZ);
+  ctx.translate(-W * 0.5, -H * 0.5);
+
+  // Warm setting-sun halo behind the action
+  const sunG = ctx.createRadialGradient(W * 0.34, H * 0.44, 10, W * 0.34, H * 0.44, 240 * S);
+  sunG.addColorStop(0, 'rgba(255,244,200,0.62)');
+  sunG.addColorStop(0.45, 'rgba(251,146,60,0.20)');
+  sunG.addColorStop(1, 'rgba(251,146,60,0)');
+  ctx.fillStyle = sunG; ctx.fillRect(0, 0, W, H);
+
+  // Ground line & subtle dust shadow plane
+  ctx.fillStyle = 'rgba(28,25,23,0.10)';
+  ctx.fillRect(0, floorY + 2 * S, W, H - floorY);
+  ctx.strokeStyle = 'rgba(28,25,23,0.26)';
+  ctx.lineWidth = Math.max(1.5, 2.0 * S);
+  ctx.beginPath(); ctx.moveTo(0, floorY + 2 * S); ctx.lineTo(W, floorY + 2 * S); ctx.stroke();
+
+  // Flowing wind dust & crimson petals
+  for (const d of DUST) {
+    const px = ((d.x - realT * d.sp * 1.45) % 1280 + 1280) % 1280 * (W / 1280);
+    const py = d.y * (H / 720) + Math.sin(realT * 2.5 + d.x) * 10 * S;
+    ctx.fillStyle = d.col;
+    ctx.beginPath(); ctx.ellipse(px, py, d.r * 1.8 * S, d.r * 0.9 * S, 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Hero state
+  let heroX = W * 0.32, heroFacing = 1, heroClip = 'walk', heroT = t * 0.55;
+  let heroBlend = null, windBoost = 1.15;
+
+  // Goons state
+  let g1Vis = false, g1X = W * 1.12, g1Y = floorY, g1Clip = 'run', g1T = 0, g1Rot = 0;
+  let g2Vis = false, g2X = W * 1.24, g2Y = floorY, g2Clip = 'run', g2T = 0, g2Rot = 0;
+
+  if (t < 5.0) {
+    // Beat 1: Iconic slow-mo hero entry
+    heroX = lerp(W * 0.14, W * 0.34, smooth(t / 4.8));
+    heroClip = 'walk'; heroT = t * 0.52;
+    windBoost = 1.45;
+  } else if (t < 8.8) {
+    // Beat 2: Two goons charge in! Hero stands cool & adjusts stance
+    const lt = t - 5.0;
+    heroX = W * 0.34;
+    heroClip = 'walk'; heroT = 0.35;
+    windBoost = 1.2;
+    g1Vis = true; g2Vis = true;
+    const u1 = smooth(lt / 2.8);
+    g1X = lerp(W * 1.08, W * 0.56, u1);
+    g1T = lt * 1.15;
+    g2X = lerp(W * 1.25, W * 0.72, smooth((lt - 0.35) / 2.8));
+    g2T = (lt + 0.4) * 1.15;
+    if (lt > 2.8) { g1Clip = 'punch'; g1T = 1.4; }
+    if (lt > 3.1) { g2Clip = 'punch'; g2T = 1.6; }
+  } else if (t < 11.9) {
+    // Beat 3a: Hero lands mass BVH PUNCH2 on Goon 1 -> sends him flying!
+    const lt = t - 8.8;
+    heroX = lerp(W * 0.34, W * 0.44, smooth(lt / 0.5));
+    heroClip = 'punch2'; heroT = 2.55 + lt * 1.2;
+    if (lt < 0.45) heroBlend = { clip: 'dash', t: 0.2, weight: 1 - smooth(lt / 0.45) };
+    windBoost = 1.75;
+
+    g1Vis = true; g2Vis = true;
+    if (lt < 1.25) {
+      g1X = lerp(W * 0.56, W * 0.52, lt / 1.25);
+      g1Clip = 'punch'; g1T = 1.8 + lt;
+    } else {
+      const fly = lt - 1.25;
+      g1X = W * 0.52 + fly * 680 * S;
+      g1Y = floorY - fly * 260 * S + fly * fly * 210 * S;
+      g1Rot = fly * 7.5;
+      g1Clip = 'run'; g1T = 0.2;
+      drawShockwave(W * 0.52, floorY - 110 * S, fly / 0.65, S);
+    }
+    g2X = lerp(W * 0.72, W * 0.60, smooth(lt / 2.5));
+    g2T = lt * 1.1;
+  } else if (t < 15.2) {
+    // Beat 3b: Hero executes soaring BVH KICK on Goon 2 -> launched off-screen!
+    const lt = t - 11.9;
+    heroX = lerp(W * 0.44, W * 0.48, smooth(lt / 0.4));
+    heroClip = 'kick'; heroT = 10.35 + lt * 1.15;
+    if (lt < 0.35) heroBlend = { clip: 'punch2', t: 4.5, weight: 1 - smooth(lt / 0.35) };
+    windBoost = 1.9;
+
+    g2Vis = true;
+    if (lt < 1.05) {
+      g2X = lerp(W * 0.60, W * 0.55, lt / 1.05);
+      g2Clip = 'punch'; g2T = 1.2 + lt;
+    } else {
+      const fly = lt - 1.05;
+      g2X = W * 0.55 + fly * 720 * S;
+      g2Y = floorY - fly * 340 * S + fly * fly * 240 * S;
+      g2Rot = -fly * 8.2;
+      g2Clip = 'run'; g2T = 0.4;
+      drawShockwave(W * 0.55, floorY - 125 * S, fly / 0.70, S, '#dc2626');
+    }
+  } else {
+    // Beat 4: Iconic slow-mo hero victory pose with billowing red scarf & shades glint
+    const lt = t - 15.2;
+    heroX = lerp(W * 0.48, W * 0.42, smooth(lt / 0.8));
+    heroClip = 'walk'; heroT = 0.35;
+    windBoost = 2.0 + Math.sin(lt * 3) * 0.25;
+  }
+
+  // Draw flying / charging Goons (charcoal-slate + crisp white sticker outline)
+  if (g1Vis) {
+    ctx.save(); ctx.translate(g1X, g1Y); ctx.rotate(g1Rot);
+    drawBvhStickman(ctx, g1Clip, g1T, {
+      x: 0, y: 0, scale: S * 0.96, facing: -1,
+      style: 'cellfie', topColor: '#64748b', midColor: '#334155', botColor: '#1e293b',
+      lineWidth: 10, outlineWidth: 9.5, headRadius: 21,
+    });
+    ctx.restore();
+  }
+  if (g2Vis) {
+    ctx.save(); ctx.translate(g2X, g2Y); ctx.rotate(g2Rot);
+    drawBvhStickman(ctx, g2Clip, g2T, {
+      x: 0, y: 0, scale: S * 0.96, facing: -1,
+      style: 'cellfie', topColor: '#475569', midColor: '#1e293b', botColor: '#0f172a',
+      lineWidth: 10, outlineWidth: 9.5, headRadius: 21,
+    });
+    ctx.restore();
+  }
+
+  // Hero (signature golden-amber Cellfie hollow-head stickman!)
+  drawBvhStickman(ctx, heroClip, heroT, {
+    x: heroX, y: floorY, scale: S, facing: heroFacing,
+    style: 'cellfie', topColor: '#fde047', botColor: '#f59e0b',
+    lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+    blendTo: heroBlend,
+  });
+
+  ctx.restore();
+
+  // Crisp impact flash on hitstop punches/kicks
+  if (hs.flash > 0.22) {
+    ctx.save();
+    ctx.fillStyle = `rgba(255,250,235,${(hs.flash - 0.22) * 0.36})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // Cinema 2.39:1 letterbox bars (slide in smoothly on frame 1!)
+  const barH = Math.round(lerp(0, H * 0.11, smooth(realT / 0.75)));
+  ctx.fillStyle = '#141210';
+  ctx.fillRect(0, 0, W, barH);
+  ctx.fillRect(0, H - barH, W, barH);
+
+  // Clean subtle brand mark tucked neatly inside bottom cinema bar
+  ctx.save();
+  ctx.font = `bold ${Math.round(18 * Math.min(W / 1280, H / 720))}px "Comic Sans MS", cursive, sans-serif`;
+  ctx.fillStyle = 'rgba(243,222,193,0.68)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('made by @xtrapath', W - 28, H - Math.max(20, barH * 0.5));
+  ctx.restore();
+
+  if (realT >= DURATION) {
+    if (!done) { done = true; window.Studio?.nextScene(); }
+    return;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+

@@ -1,0 +1,16 @@
+{
+  "name": "Cellfie Motion & Micro-Action Library",
+  "studio": "XtraAnim MovieStudio Pro",
+  "version": "1.0.0",
+  "fps": 24,
+  "aspectRatio": "16:9",
+  "scenes": [
+    {
+      "sceneNum": "01",
+      "title": "Actions, Micro-Actions & Timing Showcase",
+      "engine": "custom_html",
+      "path": "scenes/01-motion-showcase"
+    }
+  ]
+}
+

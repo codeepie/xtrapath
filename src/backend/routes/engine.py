@@ -1,4 +1,6 @@
 import os
+import json
+import hashlib
 import asyncio
 import re
 import shutil
@@ -37,45 +39,60 @@ tasks_db: Dict[str, Any] = {}
 # KDP Book Trim Specifications
 KDP_TRIM_SPECS = {
     "6x9": {
-        "name": "6\" x 9\" (Standard Trade Paper)",
+        "name": '6" × 9" Standard Trade Paperback',
         "paperwidth": "6in",
         "paperheight": "9in",
-        "margin_inner": "0.75in",
-        "margin_outer": "0.5in",
-        "margin_top": "0.625in",
-        "margin_bottom": "0.625in",
-        "fontsize": "10.5pt"
+        "inner": "0.75in",
+        "outer": "0.55in",
+        "top": "0.65in",
+        "bottom": "0.65in",
+        "headsep": "0.2in",
+        "footskip": "0.35in",
     },
     "5.5x8.5": {
-        "name": "5.5\" x 8.5\" (Digest Paperback)",
+        "name": '5.5" × 8.5" Digest Paperback',
         "paperwidth": "5.5in",
         "paperheight": "8.5in",
-        "margin_inner": "0.75in",
-        "margin_outer": "0.5in",
-        "margin_top": "0.625in",
-        "margin_bottom": "0.625in",
-        "fontsize": "10pt"
+        "inner": "0.75in",
+        "outer": "0.55in",
+        "top": "0.65in",
+        "bottom": "0.65in",
+        "headsep": "0.2in",
+        "footskip": "0.35in",
     },
     "8.5x11": {
-        "name": "8.5\" x 11\" (Large Textbook / Manual)",
+        "name": '8.5" × 11" Workbook & Worksheet',
         "paperwidth": "8.5in",
         "paperheight": "11in",
-        "margin_inner": "0.875in",
-        "margin_outer": "0.625in",
-        "margin_top": "0.75in",
-        "margin_bottom": "0.75in",
-        "fontsize": "11pt"
+        "inner": "0.85in",
+        "outer": "0.6in",
+        "top": "0.75in",
+        "bottom": "0.75in",
+        "headsep": "0.25in",
+        "footskip": "0.35in",
+    },
+    "8.5x11-bleed": {
+        "name": '8.5" × 11" Full Bleed (Coloring / Sketch)',
+        "paperwidth": "8.625in",
+        "paperheight": "11.25in",
+        "inner": "0.625in",
+        "outer": "0.50in",
+        "top": "0.50in",
+        "bottom": "0.50in",
+        "headsep": "0.18in",
+        "footskip": "0.28in",
     },
     "7x10": {
-        "name": "7\" x 10\" (Technical Manual / Handbook)",
+        "name": '7" × 10" Technical Manual / Handbook',
         "paperwidth": "7in",
         "paperheight": "10in",
-        "margin_inner": "0.75in",
-        "margin_outer": "0.55in",
-        "margin_top": "0.7in",
-        "margin_bottom": "0.7in",
-        "fontsize": "10.5pt"
-    }
+        "inner": "0.75in",
+        "outer": "0.55in",
+        "top": "0.7in",
+        "bottom": "0.7in",
+        "headsep": "0.2in",
+        "footskip": "0.35in",
+    },
 }
 
 
@@ -93,35 +110,693 @@ class BookRequest(BaseModel):
     code: str
     title: Optional[str] = "Interactive Publication"
     author: Optional[str] = "XtraPath Creator"
+    subtitle: Optional[str] = ""
     trim_size: Optional[str] = "6x9"
+    is_kdp: Optional[bool] = True
+    isbn: Optional[str] = None
     render_mode: Optional[str] = "full"
+    font_size: Optional[str] = "11pt"
+    edition_mode: Optional[str] = "teacher"
+    bleed: Optional[bool] = False
+    preamble: Optional[str] = ""
+    engine: Optional[str] = "pdflatex"
+    imprint: Optional[str] = ""
+    stream_url_only: Optional[bool] = False
 
 
 class TikzRequest(BaseModel):
     code: str
 
 
+def sanitize_latex_meta(text: str, fallback: str = "") -> str:
+    s = (text or fallback).strip()
+    s = s.replace("\\", "").replace("{", "").replace("}", "")
+    s = s.replace("&", r"\&").replace("%", r"\%").replace("$", r"\$").replace("#", r"\#").replace("_", r"\_")
+    return s
+
+
 def sanitize_latex_sections(code: str) -> str:
-    """Sanitizes raw latex chapter content."""
-    return code
+    """Escapes bare ampersands inside section/chapter headings without disturbing align/tabular environments."""
+    if not code:
+        return ""
+    def repl(m):
+        cmd = m.group(1)
+        star = m.group(2)
+        body = m.group(3)
+        safe_body = re.sub(r'(?<!\\)&', r'\\&', body)
+        return f"\\{cmd}{star}{{{safe_body}}}"
+    return re.sub(r'\\((?:sub)*section|chapter|caption|title|author)(\*?)\{([^}\n]+)\}', repl, code)
+
+
+def prune_old_book_builds(books_root: str, keep_latest: int = 18):
+    """Keeps local disk clean across repeated multi-book compilations."""
+    try:
+        entries = []
+        for name in os.listdir(books_root):
+            full = os.path.join(books_root, name)
+            if os.path.isdir(full):
+                entries.append((os.path.getmtime(full), full))
+        entries.sort(reverse=True)
+        for _, old_dir in entries[keep_latest:]:
+            shutil.rmtree(old_dir, ignore_errors=True)
+    except Exception:
+        pass
+
+
+def find_tex_binary(bin_name: str) -> str:
+    """Finds TeX / BibTeX / MakeIndex executable on PATH or standard MacTeX/TeX Live locations."""
+    found = shutil.which(bin_name)
+    if found:
+        return found
+    for candidate in (
+        f"/Library/TeX/texbin/{bin_name}",
+        f"/usr/local/bin/{bin_name}",
+        f"/usr/bin/{bin_name}",
+    ):
+        if os.path.exists(candidate):
+            return candidate
+    return bin_name
+
+
+def extract_compiled_page_count(log_text: str) -> int:
+    m = re.search(r"Output written on .*?\((\d+)\s+pages?", log_text or "")
+    return int(m.group(1)) if m else 0
+
+
+def required_kdp_inner_gutter(page_count: int) -> float:
+    if page_count >= 501:
+        return 1.125
+    if page_count >= 301:
+        return 1.0
+    if page_count >= 151:
+        return 0.875
+    return 0.75
+
+
+def extract_book_warnings(log_text: str) -> List[str]:
+    warnings: List[str] = []
+    for line in (log_text or "").splitlines():
+        s = line.strip()
+        if "float specifier changed to" in s:
+            continue
+        if "Overfull \\hbox" in s:
+            m_pt = re.search(r"([0-9.]+)pt too wide", s)
+            if m_pt and float(m_pt.group(1)) < 3.0:
+                continue
+            warnings.append(s)
+        elif any(tok in s for tok in ("Reference `", "Citation `", "LaTeX Warning:", "Package fancyhdr Warning:")):
+            warnings.append(s)
+        if len(warnings) >= 15:
+            break
+    return warnings
 
 
 def generate_kdp_book_latex(req: BookRequest) -> str:
-    """Generates KDP-compliant LaTeX template."""
+    """Generates production KDP-ready LaTeX book wrapper supporting breakable callouts, indexing, TikZ, and XeLaTeX/LuaLaTeX."""
     trim = req.trim_size if req.trim_size in KDP_TRIM_SPECS else "6x9"
-    specs = KDP_TRIM_SPECS[trim]
-    return f"""\\documentclass[{specs['fontsize']},twoside,openright]{{book}}
-\\usepackage[{specs['paperwidth']},{specs['paperheight']},top={specs['margin_top']},bottom={specs['margin_bottom']},inner={specs['margin_inner']},outer={specs['margin_outer']}]{{geometry}}
-\\usepackage{{amsmath,amsfonts,amssymb,graphicx,xcolor,hyperref}}
-\\title{{{req.title or 'Interactive Publication'}}}
-\\author{{{req.author or 'XtraPath Creator'}}}
-\\begin{{document}}
-\\maketitle
-\\tableofcontents
-\\mainmatter
-\\input{{chapter.tex}}
-\\end{{document}}
+    specs = dict(KDP_TRIM_SPECS[trim])
+
+    if getattr(req, "bleed", False) and trim != "8.5x11-bleed":
+        specs["paperwidth"] = f"{float(specs['paperwidth'].replace('in', '')) + 0.125:.3f}in"
+        specs["paperheight"] = f"{float(specs['paperheight'].replace('in', '')) + 0.25:.3f}in"
+        specs["outer"] = f"{float(specs['outer'].replace('in', '')) + 0.125:.3f}in"
+        specs["top"] = f"{float(specs['top'].replace('in', '')) + 0.125:.3f}in"
+        specs["bottom"] = f"{float(specs['bottom'].replace('in', '')) + 0.125:.3f}in"
+
+    # Initial thick-manuscript spine gutter estimate (refined automatically from compiled page count)
+    if trim != "8.5x11-bleed" and len(req.code or "") > 150000 and float(specs["inner"].replace("in", "")) < 0.95:
+        specs["inner"] = "0.95in"
+
+    font_size = req.font_size if req.font_size in ("10pt", "11pt", "12pt") else "11pt"
+    is_student = (getattr(req, "edition_mode", "teacher") or "teacher").lower() == "student"
+    tex_engine = (getattr(req, "engine", "pdflatex") or "pdflatex").lower()
+    use_unicode_engine = tex_engine in ("xelatex", "lualatex")
+
+    clean_title = sanitize_latex_meta(req.title, "Untitled Document")
+    clean_author = sanitize_latex_meta(req.author, "Author")
+    clean_subtitle = sanitize_latex_meta(getattr(req, "subtitle", "") or "", "")
+    clean_isbn = sanitize_latex_meta(req.isbn, "")
+    clean_imprint = sanitize_latex_meta(getattr(req, "imprint", "") or "", "")
+    footer_imprint = clean_imprint or clean_author
+    subtitle_block = f"\\vspace{{0.18in}}\n{{\\Large\\itshape\\color{{darkslate}} {clean_subtitle}\\par}}\n" if clean_subtitle else ""
+    isbn_text = f"ISBN: {clean_isbn}\\par\n" if clean_isbn else ""
+    imprint_line = f"{clean_imprint}\\par\n" if clean_imprint else ""
+    custom_preamble = (getattr(req, "preamble", "") or "").strip()
+    needs_pgfplots = any(k in (req.code or "") or k in custom_preamble for k in ("pgfplots", "\\begin{axis}", "\\addplot"))
+    pgfplots_line = r"\IfFileExists{pgfplots.sty}{\usepackage{pgfplots}\pgfplotsset{compat=1.18}}{}" if needs_pgfplots else ""
+    font_pkgs = (
+        r"\usepackage{fontspec}"
+        if use_unicode_engine
+        else (
+            "\\usepackage[T1]{fontenc}\n"
+            "\\usepackage[utf8]{inputenc}\n"
+            "\\IfFileExists{mathpazo.sty}{\\usepackage{mathpazo}}{\\usepackage{lmodern}}\n"
+            "\\IfFileExists{tgpagella.sty}{\\usepackage{tgpagella}}{}\n"
+            "\\IfFileExists{tgheros.sty}{\\usepackage[scale=0.90]{tgheros}}{}"
+        )
+    )
+
+    hyperref_pkg = r"\usepackage[hidelinks, unicode]{hyperref}"
+    solution_env = (
+        r"\newsavebox{\xbHiddenSol}\newenvironment{solution}{\setcounter{xbsolstep}{0}\begin{lrbox}{\xbHiddenSol}\begin{minipage}{\linewidth}}{\end{minipage}\end{lrbox}}"
+        if is_student
+        else (
+            r"\newenvironment{solution}{%" "\n"
+            r"  \setcounter{xbsolstep}{0}%" "\n"
+            r"  \par\addvspace{5pt}%" "\n"
+            r"  \xb@need{3.5\baselineskip}%" "\n"
+            r"  \noindent\colorbox{practicegreen!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{\vspace{1pt}\rmfamily\small\bfseries\color{practicegreen}\,Worked Solution\vspace{1pt}}}\par\nobreak\vskip4pt\nobreak" "\n"
+            r"}{\par\nobreak\vskip2pt\noindent{\color{practicegreen!35}\rule{\linewidth}{0.5pt}}\par\addvspace{8pt}}"
+        )
+    )
+
+    tex = rf"""\documentclass[{font_size},twoside,openany]{{book}}
+{font_pkgs}
+\usepackage[paperwidth={specs['paperwidth']}, paperheight={specs['paperheight']}, inner={specs['inner']}, outer={specs['outer']}, top={specs['top']}, bottom={specs['bottom']}, headheight=24pt, headsep={specs['headsep']}, footskip={specs['footskip']}, includehead, includefoot]{{geometry}}
+\usepackage{{amsmath, amsfonts, amssymb, xcolor, tikz, fancyhdr, graphicx}}
+\IfFileExists{{booktabs.sty}}{{\usepackage{{booktabs}}}}{{}}
+\IfFileExists{{colortbl.sty}}{{\usepackage{{colortbl}}}}{{}}
+\IfFileExists{{microtype.sty}}{{\usepackage{{microtype}}}}{{}}
+\IfFileExists{{makeidx.sty}}{{\usepackage{{makeidx}}\makeindex}}{{}}
+{pgfplots_line}
+\usetikzlibrary{{arrows.meta, calc, backgrounds, positioning, shapes.geometric}}
+{hyperref_pkg}
+
+% Typography & Book Reading Rhythm
+\linespread{{1.20}}
+\setlength{{\parindent}}{{0pt}}
+\setlength{{\parskip}}{{5.5pt plus 1.5pt minus 1pt}}
+\hyphenpenalty=4000
+\exhyphenpenalty=4000
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+\renewcommand{{\arraystretch}}{{1.35}}
+\setlength{{\abovecaptionskip}}{{6pt}}
+\setlength{{\belowcaptionskip}}{{4pt}}
+
+% Clear headers and footers on blank pages between chapters
+\makeatletter
+\def\cleardoublepage{{\clearpage\if@twoside \ifodd\c@page\else
+  \hbox{{}}
+  \vspace*{{\fill}}
+  \thispagestyle{{empty}}
+  \newpage
+  \if@twocolumn\hbox{{}}\newpage\fi\fi\fi}}
+\newcommand{{\xbInlineCaption}}[1]{{\def\@captype{{figure}}\caption{{#1}}}}
+\def\xb@need#1{{\par\vskip#1\penalty-200\vskip-#1}}
+\def\mainmatter{{\clearpage\@mainmattertrue\pagenumbering{{arabic}}}}
+
+\definecolor{{mainblue}}{{RGB}}{{28, 78, 128}}
+\definecolor{{practicegreen}}{{RGB}}{{16, 110, 78}}
+\definecolor{{hintorange}}{{RGB}}{{175, 88, 14}}
+\definecolor{{accentpurple}}{{RGB}}{{109, 58, 168}}
+\definecolor{{intuitioncyan}}{{RGB}}{{12, 114, 148}}
+\definecolor{{sectiontint}}{{RGB}}{{240, 230, 248}}
+\definecolor{{darkslate}}{{RGB}}{{28, 28, 36}}
+\definecolor{{papercream}}{{RGB}}{{250, 247, 240}}
+\definecolor{{inknavy}}{{RGB}}{{27, 45, 66}}
+\definecolor{{inkbody}}{{RGB}}{{44, 53, 66}}
+\definecolor{{inkmuted}}{{RGB}}{{96, 115, 134}}
+\definecolor{{tealband}}{{RGB}}{{27, 128, 121}}
+\definecolor{{tealdeep}}{{RGB}}{{20, 96, 94}}
+\definecolor{{sagebg}}{{RGB}}{{236, 244, 240}}
+\definecolor{{sageborder}}{{RGB}}{{152, 191, 176}}
+\definecolor{{amberbg}}{{RGB}}{{253, 244, 222}}
+\definecolor{{amberborder}}{{RGB}}{{219, 179, 102}}
+\definecolor{{ambertitle}}{{RGB}}{{172, 114, 34}}
+\definecolor{{coralbg}}{{RGB}}{{252, 236, 233}}
+\definecolor{{coralborder}}{{RGB}}{{224, 152, 143}}
+\definecolor{{coraltitle}}{{RGB}}{{184, 82, 74}}
+\definecolor{{cyanbg}}{{RGB}}{{233, 244, 250}}
+\definecolor{{cyanborder}}{{RGB}}{{128, 178, 206}}
+\definecolor{{cyantitle}}{{RGB}}{{20, 102, 146}}
+\definecolor{{plotblue}}{{RGB}}{{42, 108, 174}}
+\definecolor{{plotred}}{{RGB}}{{214, 72, 62}}
+\definecolor{{gridline}}{{RGB}}{{216, 226, 220}}
+\definecolor{{goldstar}}{{RGB}}{{238, 184, 62}}
+
+% Editorial Magazine Chapter & Section Typography
+\def\@makechapterhead#1{{%
+  \vspace*{{4pt}}%
+  \noindent\begin{{minipage}}[c]{{0.17\linewidth}}
+    \raggedright
+    {{\rmfamily\fontsize{{40}}{{42}}\selectfont\bfseries\color{{tealband}}\ifnum\value{{chapter}}<10 0\fi\thechapter}}%
+  \end{{minipage}}%
+  \hspace{{4pt}}%
+  {{\color{{tealband!55}}\rule[-14pt]{{1.4pt}}{{42pt}}}}%
+  \hspace{{10pt}}%
+  \begin{{minipage}}[c]{{0.76\linewidth}}
+    \raggedright
+    {{\rmfamily\fontsize{{22}}{{26}}\selectfont\bfseries\color{{inknavy}}#1\par}}%
+  \end{{minipage}}\par\nobreak\vspace{{9pt}}%
+  \noindent{{\color{{tealdeep}}\rule{{34pt}}{{1.6pt}}}}{{\color{{tealband!45}}\leaders\hrule height 0.6pt\hfill}}\par\nobreak\vspace{{12pt}}%
+}}
+\def\@makeschapterhead#1{{%
+  \vspace*{{0pt}}%
+  {{\parindent\z@\raggedright\rmfamily
+    \fontsize{{19}}{{23}}\selectfont\bfseries\color{{inknavy}}#1\par\nobreak\vspace{{4pt}}%
+    {{\color{{tealdeep}}\rule{{24pt}}{{1.3pt}}}}{{\color{{tealband!45}}\leaders\hrule height 0.55pt\hfill}}\par\nobreak\vspace{{8pt}}%
+  }}}}
+\renewcommand\section{{\@ifstar{{\xb@ssection}}{{\@dblarg\xb@section}}}}
+\def\xb@ssection#1{{%
+  \par\addvspace{{9pt}}%
+  \xb@need{{3.8\baselineskip}}%
+  {{\noindent\rmfamily\large\bfseries\color{{inknavy}}#1\par}}\nobreak\vskip2pt\nobreak
+  {{\noindent\color{{tealband!40}}\rule{{\linewidth}}{{0.55pt}}}}\par\nobreak\vskip4pt\nobreak\@afterheading
+}}
+\def\xb@section[#1]#2{{%
+  \refstepcounter{{section}}%
+  \addcontentsline{{toc}}{{section}}{{\protect\numberline{{\thesection}}#1}}%
+  \sectionmark{{#1}}%
+  \par\addvspace{{10pt}}%
+  \xb@need{{4.5\baselineskip}}%
+  \noindent\colorbox{{sagebg}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{%
+    \raggedright\vspace{{2pt}}%
+    \tikz[baseline=(sp.base)]\node[fill=tealband, rounded corners=2.5pt, inner xsep=6pt, inner ysep=2pt, text=white, font=\sffamily\bfseries\scriptsize] (sp) {{SECTION \thesection}};%
+    \;\;{{\rmfamily\fontsize{{13}}{{17}}\selectfont\bfseries\color{{inknavy}}#2}}%
+    \vspace{{2pt}}%
+  }}}}\par\nobreak\vskip5pt\nobreak\@afterheading
+}}
+\renewcommand\subsection{{\@startsection{{subsection}}{{2}}{{\z@}}{{-10pt plus -2pt minus -2pt}}{{4pt plus 1pt}}{{\rmfamily\normalsize\bfseries\color{{accentpurple}}}}}}
+\renewcommand\chaptermark[1]{{\markboth{{Ch.\,\thechapter\;\textbar\;#1}}{{}}}}
+\renewcommand\sectionmark[1]{{\markright{{\thesection\;\;#1}}}}
+\long\def\@makecaption#1#2{{%
+  \vskip\abovecaptionskip
+  \sbox\@tempboxa{{\small\rmfamily\color{{darkslate!85}}\textbf{{#1:}} #2}}%
+  \ifdim \wd\@tempboxa >\hsize
+    {{\small\rmfamily\color{{darkslate!85}}\textbf{{#1:}} #2\par}}
+  \else
+    \global \@minipagefalse
+    \hb@xt@\hsize{{\hfil\box\@tempboxa\hfil}}%
+  \fi
+  \vskip\belowcaptionskip}}
+
+\newenvironment{{xb@breakable}}[2]{{%
+  \def\xb@col{{#1}}%
+  \par\addvspace{{8pt}}%
+  \xb@need{{4\baselineskip}}%
+  \def\xb@lbl{{#2}}\ifx\xb@lbl\@empty\noindent{{\color{{\xb@col!70}}\rule{{\linewidth}}{{1.0pt}}}}\par\nobreak\vskip2pt\nobreak\else\noindent\colorbox{{\xb@col!10}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{\vspace{{1.5pt}}\rmfamily\normalsize\bfseries\color{{\xb@col}}\,#2\vspace{{1.5pt}}}}}}\par\nobreak\vskip3pt\nobreak\fi
+  \@beginparpenalty=10000
+  \@endparpenalty=10000
+  \begin{{list}}{{}}{{%
+    \setlength{{\leftmargin}}{{8pt}}%
+    \setlength{{\rightmargin}}{{6pt}}%
+    \setlength{{\itemindent}}{{0pt}}%
+    \setlength{{\labelwidth}}{{0pt}}%
+    \setlength{{\parsep}}{{4pt}}%
+    \setlength{{\topsep}}{{0pt}}%
+    \setlength{{\partopsep}}{{0pt}}%
+  }}%
+  \item\relax
+}}{{%
+  \par\nobreak
+  \end{{list}}%
+  \par\nobreak\vskip2pt\noindent{{\color{{\xb@col!45}}\rule{{\linewidth}}{{0.6pt}}}}\par\addvspace{{8pt}}%
+}}
+
+\newenvironment{{definition}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{mainblue}}{{Definition}}\else\begin{{xb@breakable}}{{mainblue}}{{Definition: #1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newenvironment{{theorem}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{accentpurple}}{{Theorem}}\else\begin{{xb@breakable}}{{accentpurple}}{{Theorem: #1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newenvironment{{physicslaw}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{hintorange}}{{Key Principle}}\else\begin{{xb@breakable}}{{hintorange}}{{#1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newenvironment{{important}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{hintorange}}{{Important}}\else\begin{{xb@breakable}}{{hintorange}}{{Important: #1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newenvironment{{note}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{practicegreen}}{{Key Insight}}\else\begin{{xb@breakable}}{{practicegreen}}{{#1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newenvironment{{intuition}}[1][]{{%
+  \def\xb@opt{{#1}}%
+  \ifx\xb@opt\@empty\begin{{xb@breakable}}{{intuitioncyan}}{{Visual Intuition}}\else\begin{{xb@breakable}}{{intuitioncyan}}{{Visual Intuition: #1}}\fi
+}}{{\end{{xb@breakable}}}}
+\newcounter{{xbexample}}[chapter]
+\renewcommand{{\thexbexample}}{{\thechapter.\arabic{{xbexample}}}}
+\newcounter{{xbproblem}}[chapter]
+\renewcommand{{\thexbproblem}}{{\thechapter.\arabic{{xbproblem}}}}
+\newcounter{{xbsolstep}}
+\newcommand{{\solvisual}}[1]{{%
+  \par\addvspace{{3pt}}\noindent\colorbox{{intuitioncyan!10}}{{\footnotesize\bfseries\color{{intuitioncyan}}\,VISUALIZE\,}}\;\textit{{\color{{darkslate!90}}#1}}\par\addvspace{{3pt}}%
+}}
+\newcommand{{\solstep}}[1]{{%
+  \refstepcounter{{xbsolstep}}%
+  \par\addvspace{{6pt}}%
+  \xb@need{{2.5\baselineskip}}%
+  \noindent\colorbox{{mainblue!11}}{{\footnotesize\bfseries\color{{mainblue}}\,STEP \thexbsolstep\,}}\;\textbf{{\color{{darkslate}}#1}}\par\nobreak\vskip3pt%
+}}
+\newcommand{{\solcheck}}[1]{{%
+  \par\addvspace{{4pt}}\noindent\colorbox{{hintorange!12}}{{\footnotesize\bfseries\color{{hintorange}}\,CHECK\,}}\;#1\par\addvspace{{3pt}}%
+}}
+\newcommand{{\solans}}[1]{{%
+  \par\addvspace{{5pt}}\noindent\colorbox{{practicegreen!11}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{\vspace{{2pt}}\footnotesize\bfseries\color{{practicegreen}}\,ANSWER\quad\rmfamily\normalsize\normalfont\color{{darkslate}}#1\vspace{{2pt}}}}}}\par\addvspace{{3pt}}%
+}}
+
+\newenvironment{{example}}[1][]{{%
+  \refstepcounter{{xbexample}}%
+  \setcounter{{xbsolstep}}{{0}}%
+  \def\xb@opt{{#1}}%
+  \par\addvspace{{9pt}}%
+  \xb@need{{4\baselineskip}}%
+  \noindent\colorbox{{practicegreen!10}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{\vspace{{1.5pt}}\rmfamily\normalsize\bfseries\color{{practicegreen}}\,Example \thexbexample\ifx\xb@opt\@empty\else:\;\color{{darkslate}}#1\fi\vspace{{1.5pt}}}}}}\par\nobreak\vskip3pt\nobreak
+}}{{\par\nobreak\vskip2pt\noindent{{\color{{practicegreen!35}}\rule{{\linewidth}}{{0.5pt}}}}\par\addvspace{{8pt}}}}
+\newenvironment{{proof}}{{\par\addvspace{{3pt}}\noindent\textit{{\color{{accentpurple}}\textbf{{Proof.}}}}\ }}{{\hfill$\square$\par\addvspace{{6pt}}}}
+\newenvironment{{exercise}}[1][]{{%
+  \refstepcounter{{xbproblem}}%
+  \def\xb@opt{{#1}}%
+  \par\addvspace{{9pt}}\noindent\textbf{{\color{{mainblue}}Problem \thexbproblem\ifx\xb@opt\@empty\else\ (#1)\fi}}\ }}{{\par\addvspace{{2pt}}}}
+\newenvironment{{abstract}}{{\begin{{xb@breakable}}{{darkslate}}{{Overview}}}}{{\end{{xb@breakable}}}}
+{solution_env}
+
+\newenvironment{{tcolorbox}}[1][]
+  {{\begin{{xb@breakable}}{{practicegreen}}{{}}}}
+  {{\end{{xb@breakable}}}}
+
+% Editorial Magazine Cards & Vector Icons (Pure TikZ, Trim-Responsive)
+\newcommand{{\xbChapterMark}}{{01 / COORDINATE GEOMETRY}}
+\newcommand{{\xbTopicMark}}{{FOUNDATIONS}}
+\newcommand{{\xbSetRunning}}[2]{{\renewcommand{{\xbChapterMark}}{{#1}}\renewcommand{{\xbTopicMark}}{{#2}}\markright{{#2}}}}
+
+\newcommand{{\xbIconBulb}}{{%
+  \begin{{tikzpicture}}[baseline=-0.4ex, scale=0.34, rounded corners=0pt]
+    \fill[goldstar!30] (0,0.45) circle (1.05);
+    \fill[goldstar!85, draw=ambertitle, line width=0.7pt]
+      (0,0.95) .. controls (0.55,0.95) and (0.72,0.42) .. (0.36,-0.02)
+      -- (0.28,-0.32) -- (-0.28,-0.32) -- (-0.36,-0.02)
+      .. controls (-0.72,0.42) and (-0.55,0.95) .. (0,0.95) -- cycle;
+    \draw[inknavy, line width=0.8pt] (-0.24,-0.45) -- (0.24,-0.45) (-0.18,-0.62) -- (0.18,-0.62);
+    \draw[ambertitle, line width=0.7pt] (0,1.18) -- (0,1.42) (0.75,0.88) -- (0.94,1.06) (-0.75,0.88) -- (-0.94,1.06);
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbIconEye}}{{%
+  \begin{{tikzpicture}}[baseline=-0.3ex, scale=0.34, rounded corners=0pt]
+    \draw[cyantitle, line width=1.0pt, fill=white]
+      (-1.05,0) .. controls (-0.45,0.68) and (0.45,0.68) .. (1.05,0)
+      .. controls (0.45,-0.68) and (-0.45,-0.68) .. (-1.05,0) -- cycle;
+    \fill[cyantitle] (0,0) circle (0.34);
+    \fill[white] (0.11,0.11) circle (0.11);
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbIconPin}}{{%
+  \begin{{tikzpicture}}[baseline=-0.3ex, scale=0.32, rounded corners=0pt]
+    \fill[tealband!18, draw=tealdeep, line width=0.8pt]
+      (0,-0.72) .. controls (0.52,-0.10) and (0.56,0.45) .. (0,0.72)
+      .. controls (-0.56,0.45) and (-0.52,-0.10) .. (0,-0.72) -- cycle;
+    \fill[white, draw=tealdeep, line width=0.6pt] (0,0.18) circle (0.22);
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbIconCompass}}{{%
+  \begin{{tikzpicture}}[baseline=-0.3ex, scale=0.32, rounded corners=0pt]
+    \draw[ambertitle, line width=1.1pt] (0,0.85) -- (-0.55,-0.65) (0,0.85) -- (0.55,-0.65);
+    \draw[ambertitle, line width=0.9pt] (-0.42,-0.10) arc (-125:-55:0.72);
+    \fill[ambertitle] (0,0.85) circle (0.18);
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbIconPencil}}{{%
+  \begin{{tikzpicture}}[baseline=-0.2ex, scale=0.32, rounded corners=0pt]
+    \draw[coraltitle, line width=0.9pt, fill=coraltitle!20]
+      (-0.65,-0.65) -- (-0.28,-0.55) -- (0.68,0.42) -- (0.42,0.68) -- (-0.55,-0.28) -- cycle;
+    \fill[coraltitle] (-0.65,-0.65) -- (-0.46,-0.59) -- (-0.59,-0.46) -- cycle;
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbIconMiniGrid}}{{%
+  \begin{{tikzpicture}}[baseline=-0.4ex, scale=0.34, rounded corners=0pt]
+    \draw[coraltitle!35, line width=0.5pt] (-1.0,-1.0) grid[step=0.5] (1.0,1.0);
+    \draw[->, coraltitle!75, line width=0.7pt] (-1.2,0) -- (1.25,0);
+    \draw[->, coraltitle!75, line width=0.7pt] (0,-1.2) -- (0,1.25);
+    \node[star, star points=5, star point ratio=2.25, fill=goldstar, draw=ambertitle, line width=0.5pt, inner sep=1.7pt] at (1.05,1.05) {{}};
+  \end{{tikzpicture}}%
+}}
+
+\newcommand{{\xbSectionHeader}}[4]{{%
+  \par\addvspace{{6pt}}%
+  \noindent\tikz[baseline=(pill.base)]\node[fill=tealband, rounded corners=3pt, inner xsep=8pt, inner ysep=3pt, text=white, font=\sffamily\bfseries\scriptsize] (pill) {{#1}};\par\vspace{{4pt}}
+  {{\rmfamily\fontsize{{18}}{{22}}\selectfont\bfseries\color{{inknavy}}#2\par}}\vspace{{2pt}}
+  {{\rmfamily\normalsize\itshape\color{{tealdeep}}#3\par}}\vspace{{3pt}}
+  {{\noindent\color{{tealband!45}}\rule{{\linewidth}}{{0.6pt}}}}\par\vspace{{4pt}}
+  {{\small\rmfamily\color{{inkbody}}#4\par}}\vspace{{4pt}}
+}}
+\newcommand{{\xbStep}}[1]{{\noindent\colorbox{{plotblue!12}}{{\footnotesize\sffamily\bfseries\color{{plotblue}}\,STEP #1\,}}\;\ignorespaces}}
+\newcommand{{\xbCheck}}{{\noindent\colorbox{{amberborder!25}}{{\footnotesize\sffamily\bfseries\color{{ambertitle}}\,CHECK\,}}\;\ignorespaces}}
+\newcommand{{\xbAns}}{{\noindent\colorbox{{tealband!15}}{{\footnotesize\sffamily\bfseries\color{{tealdeep}}\,ANSWER\,}}\;\ignorespaces}}
+\newenvironment{{xbExerciseTier}}[1]{{%
+  \par\noindent\colorbox{{sagebg}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{\vspace{{3pt}}\rmfamily\small\bfseries\color{{tealdeep}}\,#1\vspace{{3pt}}}}}}\par\nobreak\vskip5pt\nobreak
+}}{{\par\addvspace{{6pt}}}}
+
+\newcommand{{\xbKeyIdeaCard}}[5]{{%
+  \noindent\begin{{tikzpicture}}
+    \node[
+      draw=#4, line width=0.95pt, fill=#3, rounded corners=8pt,
+      inner xsep=10pt, inner ysep=8pt, text width=#1,
+      preaction={{fill=inknavy!10, rounded corners=8pt, transform canvas={{xshift=1.2pt, yshift=-2pt}}}}
+    ] (card) {{%
+      \raggedright
+      {{\rmfamily\small\bfseries\color{{inknavy}}#2}}\par\vspace{{3pt}}
+      {{\color{{#4}}\rule{{\linewidth}}{{0.7pt}}}}\par\vspace{{5pt}}
+      {{\renewcommand{{\baselinestretch}}{{1.20}}\normalsize\rmfamily#5}}%
+    }};
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbKeyIdeaWithTip}}[6]{{%
+  \noindent\begin{{tikzpicture}}
+    \node[
+      draw=#4, line width=0.95pt, fill=#3, rounded corners=8pt,
+      inner xsep=10pt, inner ysep=8pt, text width=#1,
+      preaction={{fill=inknavy!10, rounded corners=8pt, transform canvas={{xshift=1.2pt, yshift=-2pt}}}}
+    ] (card) {{%
+      \raggedright
+      {{\rmfamily\small\bfseries\color{{inknavy}}#2}}\par\vspace{{3pt}}
+      {{\color{{#4}}\rule{{\linewidth}}{{0.7pt}}}}\par\vspace{{5pt}}
+      {{\renewcommand{{\baselinestretch}}{{1.20}}\normalsize\rmfamily#5}}%
+    }};
+    \node[
+      anchor=north east, fill=white, draw=sageborder!90!tealdeep, line width=0.8pt, rounded corners=6pt,
+      inner xsep=6pt, inner ysep=3.5pt, font=\rmfamily\ifdim\textwidth<5.2in\scriptsize\else\footnotesize\fi\color{{inkbody}},
+      preaction={{fill=inknavy!10, rounded corners=6pt, transform canvas={{xshift=0.8pt, yshift=-1.4pt}}}}
+    ] at ($(card.south east)+(-2pt,-6pt)$) {{\xbIconPin\;\textbf{{Tip:}} #6}};
+  \end{{tikzpicture}}%
+}}
+\newcommand{{\xbWorkedExampleCard}}[3]{{%
+  \setcounter{{xbsolstep}}{{0}}%
+  \noindent\begin{{tikzpicture}}
+    \node[
+      draw=amberborder, line width=0.95pt, fill=amberbg, rounded corners=8pt,
+      inner xsep=11pt, inner ysep=9pt, text width=\dimexpr\linewidth-26pt\relax,
+      preaction={{fill=inknavy!10, rounded corners=8pt, transform canvas={{xshift=1.2pt, yshift=-2pt}}}}
+    ] {{%
+      \raggedright
+      {{\rmfamily\small\bfseries\color{{ambertitle}}\xbIconCompass\;\;WORKED EXAMPLE}}\par\vspace{{3pt}}
+      {{\color{{amberborder}}\rule{{\linewidth}}{{0.65pt}}}}\par\vspace{{6pt}}
+      \begin{{minipage}}[c]{{0.60\linewidth}}
+        \raggedright\renewcommand{{\baselinestretch}}{{1.20}}\small\rmfamily\color{{inkbody}}#1
+      \end{{minipage}}\hfill
+      \begin{{minipage}}[c]{{0.36\linewidth}}
+        \centering
+        \sbox\@tempboxa{{#2}}%
+        \ifdim\wd\@tempboxa>\linewidth\resizebox{{\linewidth}}{{!}}{{\usebox\@tempboxa}}\else\usebox\@tempboxa\fi
+      \end{{minipage}}\par\vspace{{6pt}}
+      {{\color{{amberborder!65}}\rule{{\linewidth}}{{0.5pt}}}}\par\vspace{{5pt}}
+      {{\renewcommand{{\baselinestretch}}{{1.20}}\small\rmfamily\color{{inkbody}}#3}}%
+    }};
+  \end{{tikzpicture}}\par\vspace{{6pt}}
+}}
+\newcommand{{\xbExampleCard}}[4][]{{%
+  \refstepcounter{{xbexample}}%
+  \setcounter{{xbsolstep}}{{0}}%
+  \def\xb@opt{{#1}}%
+  \noindent\begin{{tikzpicture}}
+    \node[
+      draw=amberborder, line width=0.95pt, fill=amberbg, rounded corners=8pt,
+      inner xsep=11pt, inner ysep=9pt, text width=\dimexpr\linewidth-26pt\relax,
+      preaction={{fill=inknavy!10, rounded corners=8pt, transform canvas={{xshift=1.2pt, yshift=-2pt}}}}
+    ] {{%
+      \raggedright
+      {{\rmfamily\small\bfseries\color{{ambertitle}}\xbIconCompass\;\;EXAMPLE \thexbexample\ifx\xb@opt\@empty\else:\;\color{{inknavy}}#1\fi}}\par\vspace{{3pt}}
+      {{\color{{amberborder}}\rule{{\linewidth}}{{0.65pt}}}}\par\vspace{{6pt}}
+      \begin{{minipage}}[c]{{0.60\linewidth}}
+        \raggedright\renewcommand{{\baselinestretch}}{{1.20}}\small\rmfamily\color{{inkbody}}#2
+      \end{{minipage}}\hfill
+      \begin{{minipage}}[c]{{0.36\linewidth}}
+        \centering
+        \sbox\@tempboxa{{#3}}%
+        \ifdim\wd\@tempboxa>\linewidth\resizebox{{\linewidth}}{{!}}{{\usebox\@tempboxa}}\else\usebox\@tempboxa\fi
+      \end{{minipage}}\par\vspace{{6pt}}
+      {{\color{{amberborder!65}}\rule{{\linewidth}}{{0.5pt}}}}\par\vspace{{5pt}}
+      {{\renewcommand{{\baselinestretch}}{{1.20}}\small\rmfamily\color{{inkbody}}#4}}%
+    }};
+  \end{{tikzpicture}}\par\vspace{{6pt}}
+}}
+\newcommand{{\xbYourTurnCard}}[1]{{%
+  \noindent\begin{{tikzpicture}}
+    \node[
+      draw=coralborder, line width=0.95pt, fill=coralbg, rounded corners=8pt,
+      inner xsep=10pt, inner ysep=8pt, text width=\dimexpr\linewidth-24pt\relax,
+      preaction={{fill=inknavy!9, rounded corners=8pt, transform canvas={{xshift=1.2pt, yshift=-2pt}}}}
+    ] {{%
+      \begin{{minipage}}[c]{{0.78\linewidth}}
+        \raggedright
+        {{\rmfamily\small\bfseries\color{{coraltitle}}\xbIconPencil\;\;YOUR TURN}}\par\vspace{{3pt}}
+        {{\color{{coralborder!90}}\rule{{\linewidth}}{{0.6pt}}}}\par\vspace{{4pt}}
+        {{\renewcommand{{\baselinestretch}}{{1.20}}\small\rmfamily\color{{inkbody}}#1}}
+      \end{{minipage}}\hfill
+      \begin{{minipage}}[c]{{0.18\linewidth}}
+        \centering
+        \xbIconMiniGrid
+      \end{{minipage}}%
+    }};
+  \end{{tikzpicture}}\par
+}}
+\newcommand{{\xbCoordPlane}}[4][0.48]{{%
+  \begin{{tikzpicture}}[>=Latex, scale=#1, rounded corners=0pt]
+    \draw[step=1, gridline, thin] (-#2,-#2) grid (#2,#2);
+    \draw[->, thick, inknavy] (-#2-0.55,0) -- (#2+0.65,0) node[right, font=\footnotesize\itshape\bfseries, text=inknavy] {{$x$}};
+    \draw[->, thick, inknavy] (0,-#2-0.55) -- (0,#2+0.65) node[above, font=\footnotesize\itshape\bfseries, text=inknavy] {{$y$}};
+    \foreach \t in {{#3}} {{
+      \draw[inknavy!70, thin] (\t,0.12) -- (\t,-0.12) node[below=1.5pt, font=\scriptsize, text=inknavy] {{$\t$}};
+      \draw[inknavy!70, thin] (0.12,\t) -- (-0.12,\t) node[left=1.5pt, font=\scriptsize, text=inknavy] {{$\t$}};
+    }}
+    \node[below left=2pt, font=\scriptsize\itshape, text=inknavy] at (0,0) {{$O$}};
+    #4
+  \end{{tikzpicture}}%
+}}
+\makeatother
+
+\fancypagestyle{{fancy}}{{
+    \fancyhf{{}}
+    \fancyhead[LE]{{\footnotesize\rmfamily\scshape\color{{inknavy}}\tikz[baseline=-0.3ex]\fill[tealband] (0,0) rectangle (3pt,3pt);\;\nouppercase{{{clean_title}}}}}
+    \fancyhead[RE]{{\ifnum\value{{chapter}}>0\footnotesize\rmfamily\scshape\color{{tealdeep}}Chapter \thechapter\fi}}
+    \fancyhead[LO]{{\ifnum\value{{chapter}}>0\footnotesize\rmfamily\scshape\color{{inkmuted}}Chapter \thechapter\fi}}
+    \fancyhead[RO]{{\footnotesize\rmfamily\itshape\color{{tealdeep}}\nouppercase{{\rightmark}}\;\tikz[baseline=-0.3ex]\fill[tealband] (0,0) -- (2pt,2pt) -- (0,4pt) -- (-2pt,2pt) -- cycle;}}
+    \renewcommand{{\headrulewidth}}{{0.45pt}}
+    \renewcommand{{\headrule}}{{\ifdim\headrulewidth>0pt\vbox to 0pt{{\kern 2.5pt\hbox to\headwidth{{\ifodd\value{{page}}\color{{tealband!45}}\leaders\hrule height 0.45pt\hfill\color{{tealdeep}}\rule{{20pt}}{{1.1pt}}\else\color{{tealdeep}}\rule{{20pt}}{{1.1pt}}\color{{tealband!45}}\leaders\hrule height 0.45pt\hfill\fi}}\vss}}\fi}}
+    \fancyfoot[LE]{{\footnotesize\rmfamily{{\color{{tealband}}\rule[-1.5pt]{{1.1pt}}{{8.5pt}}}}\;\;\textbf{{\color{{inknavy}}\thepage}}}}
+    \fancyfoot[RE]{{\scriptsize\rmfamily\color{{inkmuted}}\href{{https://xtrapath.com}}{{\color{{tealdeep}}xtrapath.com}}}}
+    \fancyfoot[LO]{{\scriptsize\rmfamily\itshape\color{{inkmuted}}\nouppercase{{{clean_title}}}}}
+    \fancyfoot[RO]{{\footnotesize\rmfamily\textbf{{\color{{inknavy}}\thepage}}\;\;{{\color{{tealband}}\rule[-1.5pt]{{1.1pt}}{{8.5pt}}}}}}
+    \renewcommand{{\footrulewidth}}{{0.35pt}}
+    \renewcommand{{\footrule}}{{\ifdim\footrulewidth>0pt\vbox to 0pt{{\vss\hbox to\headwidth{{\color{{inknavy!16}}\leaders\hrule height 0.35pt\hfill}}\kern 4pt}}\fi}}
+}}
+\fancypagestyle{{plain}}{{
+    \fancyhf{{}}
+    \fancyfoot[C]{{\scriptsize\color{{tealband!55}}\rule[2.2pt]{{18pt}}{{0.45pt}}\;\;\footnotesize\rmfamily\textbf{{\color{{inknavy}}\thepage}}\;\;\scriptsize\color{{tealband!55}}\rule[2.2pt]{{18pt}}{{0.45pt}}}}
+    \renewcommand{{\headrulewidth}}{{0pt}}
+    \renewcommand{{\headrule}}{{}}
+    \renewcommand{{\footrulewidth}}{{0pt}}
+    \renewcommand{{\footrule}}{{}}
+}}
+\pagestyle{{fancy}}
+\emergencystretch 1.5em
+{custom_preamble}
+
+\begin{{document}}
 """
+    if getattr(req, "render_mode", "full") == "chapter":
+        body_tex = r"""\mainmatter
+\input{chapter.tex}
+\end{document}
+"""
+    else:
+        edition_badge = "STUDENT WORKBOOK" if is_student else "TEACHER EDITION"
+        header_brand = "XTRAPATH.COM" if not clean_imprint else clean_imprint.upper()
+        body_tex = rf"""\frontmatter
+
+\begin{{titlepage}}
+\raggedright
+\vspace*{{0.12in}}
+\noindent\colorbox{{sagebg}}{{\parbox{{\dimexpr\linewidth-2\fboxsep}}{{\vspace{{3pt}}\rmfamily\footnotesize\bfseries\color{{tealdeep}}\,{edition_badge}\hfill\color{{inkmuted}}MATHEMATICS SERIES\vspace{{3pt}}}}}}\par\vspace{{0.18in}}
+\noindent{{\rmfamily\fontsize{{26}}{{30}}\selectfont\bfseries\color{{inknavy}} {clean_title}\par}}
+\vspace{{0.10in}}
+{{\color{{tealdeep}}\rule{{1.6in}}{{1.8pt}}}}{{\color{{ambertitle}}\rule{{0.4in}}{{1.8pt}}}}\par
+{subtitle_block}\vspace{{0.14in}}
+\noindent{{\rmfamily\scriptsize\bfseries\color{{inkmuted}} AUTHORED BY\par}}\vspace{{2pt}}
+\noindent{{\rmfamily\Large\bfseries\color{{tealdeep}} {clean_author}\par}}
+\vspace{{0.04in}}
+\noindent{{\small\rmfamily\itshape\color{{inkbody}} Visual Intuition, Geometric Proofs \& Step-by-Step Mastery\par}}
+
+\vfill
+\begin{{center}}
+\begin{{tikzpicture}}[>=Latex, scale=0.78, rounded corners=0pt]
+  \fill[papercream, rounded corners=8pt] (-3.25,-1.80) rectangle (3.25,1.80);
+  \draw[sageborder, line width=0.9pt, rounded corners=8pt] (-3.25,-1.80) rectangle (3.25,1.80);
+  \draw[step=0.5, gridline, thin] (-2.85,-1.45) grid (2.85,1.45);
+  \draw[->, thick, inknavy!85] (-2.95,0) -- (3.0,0) node[right, font=\scriptsize\itshape, text=inknavy] {{$x$}};
+  \draw[->, thick, inknavy!85] (0,-1.5) -- (0,1.55) node[above, font=\scriptsize\itshape, text=inknavy] {{$y$}};
+  \draw[very thick, tealband, domain=-1.60:1.60, samples=55] plot (\x, {{0.48*\x*\x - 0.72}});
+  \draw[thick, plotblue, dashed] (-2.25,-1.10) -- (2.45,1.20);
+  \fill[plotblue!12] (0,0) -- (1.35,0) -- (1.35,0.66) -- cycle;
+  \draw[thick, inknavy!60] (1.35,0) -- (1.35,0.66);
+  \filldraw[plotred] (1.35, 0.155) circle (2.8pt) node[below right=1pt, font=\scriptsize\bfseries, text=plotred] {{$P$}};
+  \filldraw[ambertitle] (-0.95, -0.287) circle (2.5pt) node[above left=1pt, font=\scriptsize\bfseries, text=ambertitle] {{$Q$}};
+\end{{tikzpicture}}
+\end{{center}}
+\vfill
+
+\noindent\begin{{tikzpicture}}
+  \draw[tealband!45, thin] (0,0) -- (\linewidth,0);
+  \fill[tealband] (0,0) circle (2pt);
+\end{{tikzpicture}}\par\vspace{{0.10in}}
+\noindent{{\rmfamily\footnotesize\color{{inkbody}} Published at \href{{https://xtrapath.com}}{{\textbf{{\color{{tealdeep}}xtrapath.com}}}} \hfill \color{{inkmuted}}First Edition \textbullet\ KDP Print \& Digital\par}}
+\vspace*{{0.05in}}
+\end{{titlepage}}
+
+\thispagestyle{{empty}}
+\begin{{flushleft}}
+\noindent\begin{{tikzpicture}}
+  \node[
+    draw=sageborder, line width=0.8pt, fill=sagebg, rounded corners=6pt,
+    inner xsep=11pt, inner ysep=9pt, text width=\dimexpr\linewidth-24pt\relax
+  ] (authcard) {{%
+    \raggedright
+    {{\rmfamily\footnotesize\bfseries\color{{tealdeep}}ABOUT THIS EDITION}}\par\vspace{{3pt}}
+    {{\color{{sageborder}}\rule{{\linewidth}}{{0.6pt}}}}\par\vspace{{5pt}}
+    {{\small\rmfamily\color{{inkbody}}Prepared by \textbf{{\color{{inknavy}}{clean_author}}}. Every chapter is crafted to build geometric intuition before symbolic formulas, pairing clean coordinate diagrams with structured, full-width derivations for self-study and classroom instruction.}}\par
+  }};
+\end{{tikzpicture}}\par\vspace{{8pt}}
+
+\noindent\begin{{tikzpicture}}
+  \node[
+    draw=amberborder, line width=0.8pt, fill=amberbg, rounded corners=6pt,
+    inner xsep=11pt, inner ysep=9pt, text width=\dimexpr\linewidth-24pt\relax
+  ] (guidecard) {{%
+    \raggedright
+    {{\rmfamily\footnotesize\bfseries\color{{ambertitle}}HOW TO READ THIS BOOK}}\par\vspace{{3pt}}
+    {{\color{{amberborder}}\rule{{\linewidth}}{{0.6pt}}}}\par\vspace{{5pt}}
+    {{\footnotesize\rmfamily\color{{inkbody}}%
+      \textbf{{\color{{tealdeep}}KEY IDEA:}} Core concepts, visual intuition, and quick-check rules.\par\vspace{{3pt}}
+      \textbf{{\color{{ambertitle}}WORKED EXAMPLE:}} Step-by-step solutions organized into \textbf{{STEP}}, \textbf{{CHECK}}, and \textbf{{ANSWER}}.\par\vspace{{3pt}}
+      \textbf{{\color{{coraltitle}}YOUR TURN:}} Active-recall prompts and graded exercises to master each idea.%
+    }}
+  }};
+\end{{tikzpicture}}\par
+
+\vfill
+{{\color{{inknavy!25}}\rule{{\linewidth}}{{0.5pt}}}}\par\vspace{{6pt}}
+{{\footnotesize\rmfamily\color{{inkbody}}
+\textbf{{\color{{inknavy}}{clean_title}}} \textbullet\ {edition_badge}\par\vspace{{4pt}}
+Copyright \copyright\ \the\year\ by {clean_author}. All rights reserved. No part of this publication may be reproduced, stored in a retrieval system, or transmitted in any form or by any means without prior written permission of the copyright holder.\par\vspace{{5pt}}
+\textbf{{First Edition: \today}}\par
+{isbn_text}{imprint_line}Published via \href{{https://xtrapath.com}}{{\textbf{{\color{{tealdeep}}xtrapath.com}}}} \textbullet\ Typeset in \LaTeX\ with Amazon KDP Compatibility.\par
+}}
+\end{{flushleft}}
+\clearpage
+
+\tableofcontents
+\clearpage
+
+\mainmatter
+\input{{chapter.tex}}
+\end{{document}}
+"""
+    return tex + body_tex
 
 
 def get_sanitized_render_env() -> Dict[str, str]:
@@ -240,47 +915,117 @@ async def render_scene(req: RenderRequest):
 
 @router.post("/compile_book")
 def compile_book(req: BookRequest):
-    """Compiles LaTeX book into KDP-ready PDF."""
-    file_id = str(uuid.uuid4())
-    build_dir = os.path.join(MEDIA_DIR, "books", file_id)
-    os.makedirs(build_dir, exist_ok=True)
-
-    main_tex_path = os.path.join(build_dir, "main.tex")
-    chapter_tex_path = os.path.join(build_dir, "chapter.tex")
+    """Compiles LaTeX book into KDP-ready PDF (supports deterministic LRU caching, breakable callouts, indexing, bibtex, 3-pass TOC/refs, and XeLaTeX/LuaLaTeX)."""
+    books_root = os.path.join(MEDIA_DIR, "books")
+    os.makedirs(books_root, exist_ok=True)
+    prune_old_book_builds(books_root, keep_latest=18)
 
     trim = req.trim_size if req.trim_size in KDP_TRIM_SPECS else "6x9"
     specs = KDP_TRIM_SPECS[trim]
+    tex_engine = (getattr(req, "engine", "pdflatex") or "pdflatex").lower()
+    if tex_engine not in ("pdflatex", "xelatex", "lualatex"):
+        tex_engine = "pdflatex"
 
     code_stripped = req.code.strip()
     is_standalone = "\\documentclass" in code_stripped and "\\begin{document}" in code_stripped
+    main_tex_content = code_stripped if is_standalone else generate_kdp_book_latex(req)
+    chapter_tex_content = "" if is_standalone else sanitize_latex_sections(req.code)
 
-    if is_standalone:
-        with open(main_tex_path, "w", encoding="utf-8") as f:
-            f.write(code_stripped)
-    else:
-        with open(main_tex_path, "w", encoding="utf-8") as f:
-            f.write(generate_kdp_book_latex(req))
+    cache_key = f"{tex_engine}|{getattr(req, 'render_mode', 'full')}|{trim}|{main_tex_content}|{chapter_tex_content}"
+    file_id = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:24]
+    build_dir = os.path.join(books_root, file_id)
+    pdf_full_path = os.path.join(build_dir, "main.pdf")
+    meta_path = os.path.join(build_dir, "build_meta.json")
+
+    if os.path.exists(pdf_full_path) and os.path.getsize(pdf_full_path) > 0:
+        try:
+            os.utime(build_dir, None)
+            cached_meta = {}
+            if os.path.exists(meta_path) and os.path.getsize(meta_path) > 0:
+                with open(meta_path, "r", encoding="utf-8") as mf:
+                    cached_meta = json.load(mf)
+            pdf_base64 = None
+            if not getattr(req, "stream_url_only", False):
+                with open(pdf_full_path, "rb") as f:
+                    pdf_base64 = "data:application/pdf;base64," + base64.b64encode(f.read()).decode("utf-8")
+            return {
+                "success": True,
+                "pdfUrl": f"/media/books/{file_id}/main.pdf",
+                "pdfBase64": pdf_base64,
+                "trimSize": trim,
+                "trimName": specs["name"],
+                "isKdp": True,
+                "cached": True,
+                "engine": tex_engine,
+                "pageCount": cached_meta.get("pageCount", 0),
+                "renderMode": getattr(req, "render_mode", "full") or "full",
+                "warnings": cached_meta.get("warnings", []),
+                "logs": "Compilation Successful (Cached)"
+            }
+        except Exception:
+            pass
+
+    os.makedirs(build_dir, exist_ok=True)
+    main_tex_path = os.path.join(build_dir, "main.tex")
+    chapter_tex_path = os.path.join(build_dir, "chapter.tex")
+    with open(main_tex_path, "w", encoding="utf-8") as f:
+        f.write(main_tex_content)
+    if not is_standalone:
         with open(chapter_tex_path, "w", encoding="utf-8") as f:
-            f.write(sanitize_latex_sections(req.code))
+            f.write(chapter_tex_content)
 
     try:
-        pdflatex_bin = shutil.which("pdflatex")
-        if not pdflatex_bin:
-            for candidate in ["/Library/TeX/texbin/pdflatex", "/usr/local/bin/pdflatex", "/usr/bin/pdflatex"]:
-                if os.path.exists(candidate):
-                    pdflatex_bin = candidate
-                    break
-        if not pdflatex_bin:
-            pdflatex_bin = "pdflatex"
+        engine_bin = find_tex_binary(tex_engine)
+        cmd = [engine_bin, "-interaction=nonstopmode", "-no-shell-escape", "-output-directory", ".", "main.tex"]
+        env = get_sanitized_render_env()
 
-        cmd = [pdflatex_bin, "-interaction=nonstopmode", "-no-shell-escape", "-output-directory", ".", "main.tex"]
-        result = subprocess.run(cmd, cwd=build_dir, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(cmd, cwd=build_dir, capture_output=True, text=True, env=env, timeout=None)
+        if result.returncode == 0 and not is_standalone and getattr(req, "render_mode", "full") != "chapter":
+            page_count_p1 = extract_compiled_page_count(result.stdout or "")
+            if trim != "8.5x11-bleed" and page_count_p1 > 0:
+                needed_gutter = required_kdp_inner_gutter(page_count_p1)
+                m_in = re.search(r"inner=([0-9.]+)in", main_tex_content)
+                if m_in and float(m_in.group(1)) + 1e-6 < needed_gutter:
+                    main_tex_content = re.sub(r"inner=[0-9.]+in", f"inner={needed_gutter:.3f}in", main_tex_content, count=1)
+                    with open(main_tex_path, "w", encoding="utf-8") as f:
+                        f.write(main_tex_content)
+                    result = subprocess.run(cmd, cwd=build_dir, capture_output=True, text=True, env=env, timeout=None)
 
-        pdf_full_path = os.path.join(build_dir, "main.pdf")
+            aux_path = os.path.join(build_dir, "main.aux")
+            if os.path.exists(aux_path):
+                with open(aux_path, "r", encoding="utf-8", errors="ignore") as af:
+                    aux_txt = af.read()
+                if "\\citation" in aux_txt or "\\bibdata" in aux_txt:
+                    subprocess.run([find_tex_binary("bibtex"), "main"], cwd=build_dir, capture_output=True, text=True, env=env, timeout=60)
+
+            idx_path = os.path.join(build_dir, "main.idx")
+            if os.path.exists(idx_path) and os.path.getsize(idx_path) > 0:
+                subprocess.run([find_tex_binary("makeindex"), "main.idx"], cwd=build_dir, capture_output=True, text=True, env=env, timeout=60)
+
+            result = subprocess.run(cmd, cwd=build_dir, capture_output=True, text=True, env=env, timeout=None)
+            log_p2 = result.stdout or ""
+            if result.returncode == 0 and any(tok in log_p2 for tok in ("Rerun to get", "Label(s) may have changed", "Rerun LaTeX")):
+                result = subprocess.run(cmd, cwd=build_dir, capture_output=True, text=True, env=env, timeout=None)
+
+        if result.returncode != 0:
+            logs = result.stdout
+            error_summary = "\n".join([line for line in logs.splitlines() if "!" in line or "Error" in line][:10])
+            return {"success": False, "error": "Compilation Failed", "logs": error_summary or logs}
+
         if os.path.exists(pdf_full_path):
             pdf_url = f"/media/books/{file_id}/main.pdf"
-            with open(pdf_full_path, "rb") as f:
-                pdf_base64 = "data:application/pdf;base64," + base64.b64encode(f.read()).decode("utf-8")
+            pdf_base64 = None
+            if not getattr(req, "stream_url_only", False):
+                with open(pdf_full_path, "rb") as f:
+                    pdf_base64 = "data:application/pdf;base64," + base64.b64encode(f.read()).decode("utf-8")
+            log_text = result.stdout or ""
+            warnings = extract_book_warnings(log_text)
+            page_count = extract_compiled_page_count(log_text)
+            try:
+                with open(meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({"warnings": warnings, "pageCount": page_count}, mf)
+            except Exception:
+                pass
             return {
                 "success": True,
                 "pdfUrl": pdf_url,
@@ -288,11 +1033,124 @@ def compile_book(req: BookRequest):
                 "trimSize": trim,
                 "trimName": specs["name"],
                 "isKdp": True,
+                "engine": tex_engine,
+                "pageCount": page_count,
+                "renderMode": getattr(req, "render_mode", "full") or "full",
+                "warnings": warnings,
                 "logs": "Compilation Successful"
             }
         return {"success": False, "error": "PDF not generated", "logs": result.stdout}
     except FileNotFoundError:
-        return {"success": False, "error": "pdflatex not found on system."}
+        return {"success": False, "error": f"{tex_engine} not found on system."}
+
+
+@router.get("/books/projects")
+def list_local_book_projects():
+    """Lists modular LaTeX book project folders inside books/ that contain main.tex."""
+    books_dir = os.path.join(PROJECT_ROOT, "books")
+    projects = []
+    if os.path.isdir(books_dir):
+        for name in sorted(os.listdir(books_dir)):
+            main_tex = os.path.join(books_dir, name, "main.tex")
+            if os.path.isfile(main_tex):
+                projects.append(name)
+    return {"projects": projects}
+
+
+@router.get("/books/import_project")
+def import_local_book_project(project: str = "tracing-the-dot-vol1"):
+    """Parses a modular LaTeX book folder (main.tex + \\input files) into ordered XtraBook chapters and sub-pages."""
+    safe_name = os.path.basename((project or "").strip())
+    if not safe_name or safe_name in (".", ".."):
+        raise HTTPException(status_code=400, detail="Invalid project name")
+
+    proj_dir = os.path.join(PROJECT_ROOT, "books", safe_name)
+    main_path = os.path.join(proj_dir, "main.tex")
+    if not os.path.isfile(main_path):
+        raise HTTPException(status_code=404, detail=f"Project '{safe_name}' with main.tex not found in books/")
+
+    def read_tex(rel_path: str) -> str:
+        norm = os.path.normpath(rel_path.strip())
+        if not norm.endswith(".tex"):
+            norm += ".tex"
+        target = os.path.abspath(os.path.join(proj_dir, norm))
+        if not target.startswith(os.path.abspath(proj_dir) + os.sep) or not os.path.isfile(target):
+            return ""
+        with open(target, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read().replace("\r\n", "\n")
+
+    main_raw = read_tex("main.tex")
+    m_title = re.search(r"\\title\{([^}\n]+)\}", main_raw)
+    m_author = re.search(r"\\author\{([^}\n]+)\}", main_raw)
+    book_title = m_title.group(1).strip() if m_title else safe_name.replace("-", " ").title()
+    book_author = m_author.group(1).strip() if m_author else "Yogendra Singh"
+    is_student = "\\xbstudenttrue" in main_raw
+
+    chapters_out: List[Dict[str, Any]] = []
+    ts = int(time.time() * 1000)
+    idx_counter = 0
+
+    for rel_inp in re.findall(r"\\input\{([^}]+)\}", main_raw):
+        rel_clean = rel_inp.strip()
+        if rel_clean.startswith("frontmatter/"):
+            continue
+        raw = read_tex(rel_clean)
+        if not raw:
+            continue
+
+        if rel_clean.startswith("chapters/"):
+            m_ch = re.search(r"^\s*\\chapter\*?\{([^}]+)\}", raw, re.M)
+            ch_title = m_ch.group(1).strip() if m_ch else os.path.basename(rel_clean)
+            body_no_ch = re.sub(r"^\s*\\chapter\*?\{[^}]+\}\s*", "", raw, count=1, flags=re.M)
+            sub_inputs = re.findall(r"\\input\{([^}]+)\}", body_no_ch)
+            ch_intro = re.sub(r"^\s*\\input\{[^}]+\}\s*$", "", body_no_ch, flags=re.M).strip()
+
+            idx_counter += 1
+            ch_id = f"proj_{ts}_{idx_counter}"
+            chapters_out.append({
+                "id": ch_id,
+                "title": ch_title,
+                "content": ch_intro,
+            })
+
+            for sub_rel in sub_inputs:
+                sub_raw = read_tex(sub_rel)
+                if not sub_raw:
+                    continue
+                m_sec = re.search(r"^\s*\\section\*?\{([^}]+)\}", sub_raw, re.M)
+                sub_title = m_sec.group(1).strip() if m_sec else os.path.basename(sub_rel).replace(".tex", "").replace("_", " ").title()
+                sub_body = re.sub(r"^\s*\\section\*?\{[^}]+\}\s*", "", sub_raw, count=1, flags=re.M).strip()
+                idx_counter += 1
+                chapters_out.append({
+                    "id": f"proj_{ts}_{idx_counter}",
+                    "parentId": ch_id,
+                    "title": sub_title,
+                    "content": sub_body,
+                })
+        elif rel_clean.startswith("backmatter/"):
+            if "\\printindex" in raw and len(raw.strip()) < 30:
+                continue
+            m_ch = re.search(r"^\s*\\chapter\*?\{([^}]+)\}", raw, re.M)
+            bm_title = m_ch.group(1).strip() if m_ch else "Appendix"
+            bm_body = re.sub(r"^\s*\\chapter\*?\{[^}]+\}\s*", "", raw, count=1, flags=re.M).strip()
+            idx_counter += 1
+            chapters_out.append({
+                "id": f"proj_{ts}_{idx_counter}",
+                "title": bm_title,
+                "content": bm_body,
+            })
+
+    if not chapters_out:
+        raise HTTPException(status_code=400, detail=f"No chapters found inside {safe_name}/main.tex")
+
+    return {
+        "success": True,
+        "project": safe_name,
+        "title": book_title,
+        "author": book_author,
+        "editionMode": "student" if is_student else "teacher",
+        "chapters": chapters_out,
+    }
 
 
 @router.post("/compile_tikz")

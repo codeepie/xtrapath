@@ -1,0 +1,16 @@
+{
+  "name": "Desktop Escape — Pi vs. Stickman",
+  "studio": "XtraAnim",
+  "version": "1.0.0",
+  "fps": 24,
+  "aspectRatio": "16:9",
+  "scenes": [
+    {
+      "id": "01-desktop-escape",
+      "title": "Desktop Escape",
+      "path": "scenes/01-desktop-escape",
+      "duration": 48
+    }
+  ]
+}
+

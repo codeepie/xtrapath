@@ -1,0 +1,15 @@
+{
+  "name": "Cellfie Director Fight Demo",
+  "studio": "XtraAnim MovieStudio Pro",
+  "version": "1.0.0",
+  "fps": 24,
+  "aspectRatio": "16:9",
+  "scenes": [
+    {
+      "sceneNum": "01",
+      "title": "Stickman Fight (Exact Contact)",
+      "engine": "custom_html",
+      "path": "scenes/01-director-demo"
+    }
+  ]
+}

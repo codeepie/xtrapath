@@ -106,6 +106,16 @@
             category: 'math'
         },
         {
+            id: 'xtragraph',
+            name: 'XtraGraph Studio',
+            description: 'Desmos-like 2D & 3D graphing calculator with equations, inequalities, regression, LaTeX math, and AI assistant.',
+            icon: 'ri-line-chart-line',
+            gradient: 'linear-gradient(135deg, #7c3aed, #a855f7)',
+            url: '/xtragraph/',
+            status: 'active',
+            category: 'math'
+        },
+        {
             id: 'zdog',
             name: 'Zdog 3D',
             description: 'Pseudo-3D vector illustration & kinetic animation for canvas.',
@@ -164,6 +174,16 @@
             url: '/views/perfectStickman.html',
             status: 'active',
             category: 'animation'
+        },
+        {
+            id: 'moviestudio',
+            name: 'Movie Studio',
+            description: 'Threaded 3D WebGL movie director with multi-shot timelines, 16:9 & 9:16 Shorts framing, and Pi & Pia scenes.',
+            icon: 'ri-clapperboard-line',
+            gradient: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+            url: '/views/movieStudio.html',
+            status: 'active',
+            category: 'cinema'
         },
         {
             id: 'sound_studio',

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>XtraGraph — Desmos-like 2D &amp; 3D Graphing Calculator | XtraPath</title>
+    <meta name="description" content="Explore mathematics with XtraGraph, an interactive graphing calculator with live equations, implicit curves, 3D surfaces, and shareable graphs.">
+    <script src="/viewmodel/auth_guard.js"></script>
+    <script>
+        if (window.top === window.self) {
+            window.location.replace('/xtragraph/' + (window.location.hash || ''));
+        }
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="icon" type="image/svg+xml" href="/xtragraph/favicon.svg">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        iframe {
+            border: none;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <iframe src="/xtragraph/" title="XtraGraph Calculator" allow="clipboard-read; clipboard-write; camera; microphone"></iframe>
+</body>
+</html>
+

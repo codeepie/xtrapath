@@ -29,13 +29,24 @@
 
     // Cover Templates Configuration
     const COVER_TEMPLATES = {
+        'xtrapath': {
+            bg: '#0b192c',
+            titleColor: '#f8fafc',
+            subtitleColor: '#2dd4bf',
+            authorColor: '#fbbf24',
+            fontFamily: 'Playfair Display',
+            badgeText: 'VISUAL COORDINATE GEOMETRY • VOL. 1',
+            badgeColor: '#2dd4bf',
+            badgeBg: 'rgba(45, 212, 191, 0.12)',
+            badgeBorder: 'rgba(45, 212, 191, 0.42)'
+        },
         'kodeco': {
             bg: '#0c1017',
             titleColor: '#ffffff',
             subtitleColor: '#60a5fa',
             authorColor: '#f1f5f9',
-            fontFamily: 'Comic Sans MS',
-            badgeText: 'KODECO TECHNICAL GUIDES • 1ST ED.',
+            fontFamily: 'Outfit',
+            badgeText: 'TECHNICAL GUIDES • 1ST ED.',
             badgeColor: '#60a5fa',
             badgeBg: 'rgba(37, 99, 235, 0.12)',
             badgeBorder: 'rgba(59, 130, 246, 0.35)'
@@ -45,8 +56,8 @@
             titleColor: '#ffffff',
             subtitleColor: '#34d399',
             authorColor: '#ecfdf5',
-            fontFamily: 'Comic Sans MS',
-            badgeText: 'ADVANCED MATHEMATICS & SCIENCE',
+            fontFamily: 'Playfair Display',
+            badgeText: 'VISUAL MATHEMATICS SERIES',
             badgeColor: '#34d399',
             badgeBg: 'rgba(52, 211, 153, 0.12)',
             badgeBorder: 'rgba(52, 211, 153, 0.35)'
@@ -56,8 +67,8 @@
             titleColor: '#ffffff',
             subtitleColor: '#38bdf8',
             authorColor: '#e0f2fe',
-            fontFamily: 'Comic Sans MS',
-            badgeText: 'THEORETICAL PHYSICS & CALCULUS',
+            fontFamily: 'Montserrat',
+            badgeText: 'THEORETICAL PHYSICS & GEOMETRY',
             badgeColor: '#38bdf8',
             badgeBg: 'rgba(56, 189, 248, 0.12)',
             badgeBorder: 'rgba(56, 189, 248, 0.35)'
@@ -67,7 +78,7 @@
             titleColor: '#fef08a',
             subtitleColor: '#fecaca',
             authorColor: '#ffffff',
-            fontFamily: 'Comic Sans MS',
+            fontFamily: 'Cinzel',
             badgeText: 'CLASSICAL ACADEMIC EDITION',
             badgeColor: '#fef08a',
             badgeBg: 'rgba(254, 240, 138, 0.12)',
@@ -78,14 +89,17 @@
     // Editor State
     let canvas = null;
     let currentTrim = '6x9';
-    let currentPageCount = 150;
+    let currentPageCount = 136;
     let currentPaperType = 'white';
-    let currentBgColor = '#0c1017';
-    let currentTemplate = 'kodeco';
+    let currentBgColor = '#0b192c';
+    let currentTemplate = 'xtrapath';
     let currentHeroImgObj = null;
     let guidesVisible = true;
     let currentPreviewMode = 'flat'; // 'flat' or '3d'
     let scaleFactor = 0.25; // Scale for displaying 300 DPI on standard screen
+    let currentIsbn = '979-8-5333-3506-5';
+    let spineFoldLeft = null;
+    let spineFoldRight = null;
 
     // Canvas Element References
     let bgRect = null;
@@ -102,8 +116,8 @@
     let bulletText = null;
     let colophon = null;
 
-    // High-Converting Sample Hero Graphic (TikZ Calculus Curve)
-    const DEFAULT_HERO_IMG = 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&fit=crop&q=80';
+    // High-Res Vector Hero Graphic (Tracing the Dot TikZ Render)
+    const DEFAULT_HERO_IMG = '/views/tracing_dot_cover_hero.png';
 
     document.addEventListener('DOMContentLoaded', () => {
         initUrlParams();
@@ -137,6 +151,17 @@
         if (params.get('author')) {
             const el = document.getElementById('frontAuthorInput');
             if (el) el.value = params.get('author');
+        }
+        if (params.get('subtitle')) {
+            const el = document.getElementById('frontSubtitleInput');
+            if (el) el.value = params.get('subtitle');
+        }
+        if (params.get('isbn')) {
+            currentIsbn = params.get('isbn');
+        }
+        if (params.get('template') && COVER_TEMPLATES[params.get('template')]) {
+            currentTemplate = params.get('template');
+            currentBgColor = COVER_TEMPLATES[currentTemplate].bg;
         }
     }
 
@@ -261,24 +286,28 @@
         const spineRightPx = dims.frontCoverStartX * sf;
         const foldShadowWidth = Math.max(3, Math.round(5 * scaleRatio));
 
-        const spineFoldLeft = new fabric.Rect({
+        const spineFoldLeftLocal = new fabric.Rect({
             left: spineLeftPx - (foldShadowWidth / 2),
             top: 0,
             width: foldShadowWidth,
             height: dims.fullHeightPx * sf,
             fill: 'rgba(0, 0, 0, 0.22)',
             selectable: false,
-            evented: false
+            evented: false,
+            visible: guidesVisible
         });
-        const spineFoldRight = new fabric.Rect({
+        const spineFoldRightLocal = new fabric.Rect({
             left: spineRightPx - (foldShadowWidth / 2),
             top: 0,
             width: foldShadowWidth,
             height: dims.fullHeightPx * sf,
             fill: 'rgba(0, 0, 0, 0.22)',
             selectable: false,
-            evented: false
+            evented: false,
+            visible: guidesVisible
         });
+        spineFoldLeft = spineFoldLeftLocal;
+        spineFoldRight = spineFoldRightLocal;
         canvas.add(spineFoldLeft);
         canvas.add(spineFoldRight);
 
@@ -319,7 +348,7 @@
             curX += (w * scaleRatio * 0.8) + (1.2 * scaleRatio);
         });
 
-        const isbnDigits = new fabric.Text("ISBN 978-3-16-148410-0", {
+        const isbnDigits = new fabric.Text(`ISBN ${currentIsbn}`, {
             left: bcWidth / 2,
             top: bcHeight - (6 * scaleRatio),
             fontSize: Math.max(5, Math.round(6.5 * scaleRatio)),
@@ -378,36 +407,45 @@
         });
         canvas.add(seriesBadgeGroup);
 
-        // Front Title
-        frontTitleText = new fabric.Text(document.getElementById('frontTitleInput').value.toUpperCase(), {
+        // Front Title (auto-fit inside safe front cover width)
+        const maxTitleWidth = dims.trimWidthPx * sf * 0.86;
+        const rawTitle = document.getElementById('frontTitleInput').value;
+        frontTitleText = new fabric.Text(rawTitle, {
             left: frontCenter,
             top: (dims.bleedPx + (dims.trimHeightPx * 0.13)) * sf,
-            fontSize: Math.max(8, Math.round(25 * scaleRatio)),
+            fontSize: Math.max(8, Math.round(27 * scaleRatio)),
             fontFamily: fontFamily,
             fontWeight: 'bold',
             fill: titleColor,
             originX: 'center',
             textAlign: 'center',
             shadow: new fabric.Shadow({
-                color: 'rgba(0,0,0,0.7)',
+                color: 'rgba(0,0,0,0.65)',
                 blur: Math.round(12 * scaleRatio),
                 offsetX: 0,
                 offsetY: Math.round(3 * scaleRatio)
             })
         });
+        if (frontTitleText.width > maxTitleWidth) {
+            frontTitleText.scaleToWidth(maxTitleWidth);
+        }
         canvas.add(frontTitleText);
 
         // Front Subtitle
+        const maxSubWidth = dims.trimWidthPx * sf * 0.84;
         frontSubtitleText = new fabric.Text(document.getElementById('frontSubtitleInput').value, {
             left: frontCenter,
-            top: (dims.bleedPx + (dims.trimHeightPx * 0.23)) * sf,
-            fontSize: Math.max(6, Math.round(11.5 * scaleRatio)),
-            fontFamily: fontFamily,
-            fontWeight: 'bold',
+            top: (dims.bleedPx + (dims.trimHeightPx * 0.225)) * sf,
+            fontSize: Math.max(6, Math.round(12 * scaleRatio)),
+            fontFamily: 'Outfit',
+            fontWeight: '600',
             fill: tmpl.subtitleColor,
             originX: 'center',
             textAlign: 'center'
         });
+        if (frontSubtitleText.width > maxSubWidth) {
+            frontSubtitleText.scaleToWidth(maxSubWidth);
+        }
         canvas.add(frontSubtitleText);
 
         // Decorative Halo Ring behind Hero Image
@@ -457,13 +495,13 @@
         const backCenter = (dims.backCoverStartX + (dims.trimWidthPx / 2)) * sf;
 
         // Category Tag
-        categoryTag = new fabric.Text("TECHNICAL PUBLISHING • MATHEMATICAL DYNAMICS", {
+        categoryTag = new fabric.Text("XTRAPATH PRESS • VISUAL COORDINATE GEOMETRY", {
             left: backCenter,
             top: (dims.bleedPx + (dims.trimHeightPx * 0.09)) * sf,
             fontSize: Math.max(5, Math.round(7 * scaleRatio)),
-            fontFamily: fontFamily,
+            fontFamily: 'Outfit',
             fontWeight: 'bold',
-            fill: '#64748b',
+            fill: tmpl.subtitleColor,
             originX: 'center',
             textAlign: 'center',
             letterSpacing: Math.round(1 * scaleRatio)
@@ -499,14 +537,14 @@
         canvas.add(backBlurbText);
 
         // Feature Highlights
-        bulletText = new fabric.Textbox("✦ Rigorous Geometric Intuition & Calculus\n✦ High-Resolution 300 DPI Print Specifications\n✦ Authored for Engineers, Creators & Thinkers", {
+        bulletText = new fabric.Textbox("✦ 145 Vector Diagrams Drawn to Scale\n✦ 5 Graded Exercise Tiers (214 Problems)\n✦ Full Answer Keys & Step-by-Step Proofs", {
             left: backCenter,
             top: (dims.bleedPx + (dims.trimHeightPx * 0.46)) * sf,
             width: (dims.trimWidthPx * 0.76) * sf,
             fontSize: Math.max(5, Math.round(9 * scaleRatio)),
             lineHeight: 1.6,
-            fontFamily: fontFamily,
-            fontWeight: 'bold',
+            fontFamily: 'Outfit',
+            fontWeight: '600',
             fill: '#94a3b8',
             originX: 'center',
             textAlign: 'left'
@@ -514,13 +552,13 @@
         canvas.add(bulletText);
 
         // Publisher Colophon at Bottom Left of Back Cover
-        colophon = new fabric.Text("XTRAPATH PUBLISHING • WWW.XTRAPATH.COM", {
+        colophon = new fabric.Text("XTRAPATH PRESS • XTRAPATH.COM • @XTRAPATH", {
             left: (dims.backCoverStartX + (0.4 * DPI)) * sf,
             top: (dims.fullHeightPx - dims.bleedPx - (0.35 * DPI)) * sf,
             fontSize: Math.max(5, Math.round(6.5 * scaleRatio)),
-            fontFamily: fontFamily,
+            fontFamily: 'Outfit',
             fontWeight: 'bold',
-            fill: '#475569',
+            fill: '#64748b',
             originX: 'left',
             originY: 'bottom'
         });
@@ -1271,11 +1309,22 @@
         const dims = calculateDimensions();
         const multiplier = 1 / scaleFactor;
 
+        // Hide crease/guide markers on physical print export
+        const prevLeftVis = spineFoldLeft ? spineFoldLeft.visible : false;
+        const prevRightVis = spineFoldRight ? spineFoldRight.visible : false;
+        if (spineFoldLeft) spineFoldLeft.visible = false;
+        if (spineFoldRight) spineFoldRight.visible = false;
+        canvas.renderAll();
+
         // Generate Full Wrap PNG at full 300 DPI
         const fullWrapDataUrl = canvas.toDataURL({
             format: 'png',
             multiplier: multiplier
         });
+
+        if (spineFoldLeft) spineFoldLeft.visible = prevLeftVis;
+        if (spineFoldRight) spineFoldRight.visible = prevRightVis;
+        canvas.renderAll();
 
         // Using jsPDF: create custom print size in inches
         const { jsPDF } = window.jspdf;
@@ -1286,7 +1335,7 @@
         });
 
         pdf.addImage(fullWrapDataUrl, 'PNG', 0, 0, dims.fullWidthInches, dims.fullHeightInches, undefined, 'FAST');
-        pdf.save(`kdp_paperback_cover_${currentTrim}_${currentPageCount}pages_300dpi.pdf`);
+        pdf.save(`tracing_the_dot_cover_${currentTrim}_${currentPageCount}pages_300dpi.pdf`);
     }
 
     // Expose helpers globally

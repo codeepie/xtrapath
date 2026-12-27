@@ -1,0 +1,1489 @@
+<script>window.__sceneReady = false;</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/engines/cartoon_studio/vendor/three.module.js",
+    "three/addons/": "/engines/cartoon_studio/vendor/"
+  }
+}
+</script>
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; overflow: hidden; background: #d6cbb8; }
+  canvas { display: block; }
+  #wm { position: fixed; right: 32px; bottom: 8.5vh; z-index: 10; pointer-events: none; transform: translateY(50%);
+    font: bold 19px "Comic Sans MS", cursive, sans-serif; color: rgba(28,25,23,0.68);
+    text-shadow: 0 0 4px rgba(255,252,240,0.88), 0 0 2px rgba(255,252,240,0.95); }
+</style>
+<div id="wm">made by @xtrapath</div>
+<script type="module">
+import * as THREE from 'three';
+import { createPiCharacter } from '/engines/cartoon_studio/piCharacter.js?v=2';
+import { BVH_CLIPS, drawBvhStickman } from '/engines/cartoon_studio/bvhStickmanBank.js?v=9';
+import { EASING, STRIKE_MOVES, clamp, lerp, evalMicroActions, evalImpactSquash, quantizeTime } from '/engines/cartoon_studio/cellfie/motion.js?v=2';
+import { drawComicPopup, drawDustBurst, drawImpactFrame, drawShockwave, drawSmearArc, drawSparkShower, drawSpeedLines } from '/engines/cartoon_studio/cellfie/fx.js?v=1';
+
+const DURATION = 56;
+const smooth = EASING.smooth;
+const easeOutExpo = EASING.easeOutExpo;
+const easeOutCubic = EASING.easeOutCubic;
+
+function walkEase(u) {
+  const x = clamp(u);
+  const ramp = 0.08;
+  if (x < ramp) return (x * x) / (2 * ramp * (1 - ramp));
+  if (x > 1 - ramp) {
+    const r = 1 - x;
+    return 1 - (r * r) / (2 * ramp * (1 - ramp));
+  }
+  return (x - ramp * 0.5) / (1 - ramp);
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd6cbb8);
+scene.fog = new THREE.FogExp2(0xd6cbb8, 0.028);
+
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(-0.25, 1.86, 8.35);
+camera.lookAt(-0.25, 1.66, -0.35);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+scene.add(new THREE.HemisphereLight(0xfff7e6, 0x7c6f5e, 1.15));
+const keyLight = new THREE.DirectionalLight(0xfff2d6, 1.55);
+keyLight.position.set(3.5, 6.2, 5.2);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 20;
+keyLight.shadow.camera.left = -6;
+keyLight.shadow.camera.right = 6;
+keyLight.shadow.camera.top = 5;
+keyLight.shadow.camera.bottom = -2;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xc7dfff, 0.65);
+rimLight.position.set(-4.5, 3.8, -3.5);
+scene.add(rimLight);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(36, 20),
+  new THREE.MeshStandardMaterial({ color: 0xb79f82, roughness: 0.78, metalness: 0.04 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Real 3D back wall with a true cutout doorway / gate opening on the left side!
+const DOOR_X = -3.75;
+const DOOR_W = 1.62;
+const DOOR_H = 3.05;
+const WALL_Z = -0.62;
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xe3d9c6, roughness: 0.92, metalness: 0.0 });
+const baseMat = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.68 });
+const doorL = DOOR_X - DOOR_W / 2; // -4.56
+const doorR = DOOR_X + DOOR_W / 2; // -2.94
+
+const addWallBox = (w, h, cx, cy, mat = wallMat, z = WALL_Z, d = 0.14) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(cx, cy, z);
+  m.receiveShadow = true;
+  scene.add(m);
+};
+// Left wall section, right wall section, and header above doorway opening
+addWallBox(10.44, 10.0, doorL - 5.22, 5.0);
+addWallBox(17.94, 10.0, doorR + 8.97, 5.0);
+addWallBox(DOOR_W, 10.0 - DOOR_H, DOOR_X, DOOR_H + (10.0 - DOOR_H) / 2);
+// Matching baseboard split cleanly around the doorway
+addWallBox(10.44, 0.20, doorL - 5.22, 0.10, baseMat, WALL_Z + 0.06, 0.06);
+addWallBox(17.94, 0.20, doorR + 8.97, 0.10, baseMat, WALL_Z + 0.06, 0.06);
+
+// Bright sunlit outdoor backdrop visible right through the open doorway!
+{
+  const oc = document.createElement('canvas'); oc.width = 512; oc.height = 512;
+  const og = oc.getContext('2d');
+  const sky = og.createLinearGradient(0, 0, 0, 320);
+  sky.addColorStop(0, '#38bdf8'); sky.addColorStop(0.65, '#bae6fd'); sky.addColorStop(1, '#f0f9ff');
+  og.fillStyle = sky; og.fillRect(0, 0, 512, 320);
+  // Warm sun & soft clouds
+  og.fillStyle = 'rgba(254,240,138,0.85)';
+  og.beginPath(); og.arc(370, 95, 42, 0, Math.PI * 2); og.fill();
+  og.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const [cx, cy, cr] of [[120, 115, 28], [152, 105, 36], [186, 118, 26], [300, 165, 24], [328, 158, 30]]) {
+    og.beginPath(); og.arc(cx, cy, cr, 0, Math.PI * 2); og.fill();
+  }
+  // Distant sunlit green hills & lawn outside
+  const grass = og.createLinearGradient(0, 300, 0, 512);
+  grass.addColorStop(0, '#86efac'); grass.addColorStop(0.35, '#4ade80'); grass.addColorStop(1, '#16a34a');
+  og.fillStyle = grass; og.fillRect(0, 300, 512, 212);
+  og.fillStyle = '#22c55e';
+  og.beginPath(); og.arc(110, 315, 76, Math.PI, 0); og.fill();
+  og.beginPath(); og.arc(390, 322, 92, Math.PI, 0); og.fill();
+  const outTex = new THREE.CanvasTexture(oc); outTex.colorSpace = THREE.SRGBColorSpace;
+  const outPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(DOOR_W + 2.2, DOOR_H + 1.4),
+    new THREE.MeshBasicMaterial({ map: outTex })
+  );
+  outPlane.position.set(DOOR_X, DOOR_H / 2 + 0.1, WALL_Z - 1.65);
+  scene.add(outPlane);
+}
+// Outdoor stone walkway extending cleanly behind doorway & rightward behind the wall
+const outWalk = new THREE.Mesh(
+  new THREE.PlaneGeometry(5.2, 2.2),
+  new THREE.MeshStandardMaterial({ color: 0xc8c2b4, roughness: 0.85 })
+);
+outWalk.rotation.x = -Math.PI / 2;
+outWalk.position.set(DOOR_X + 1.1, 0.002, WALL_Z - 0.9);
+outWalk.receiveShadow = true;
+scene.add(outWalk);
+
+// Dark-walnut door frame casing (left jamb, right jamb, top lintel)
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x4e3521, roughness: 0.58 });
+const doorFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, DOOR_H + 0.12, 0.24), frameMat);
+doorFrameL.position.set(doorL - 0.05, (DOOR_H + 0.12) / 2, WALL_Z + 0.03);
+doorFrameL.castShadow = true; scene.add(doorFrameL);
+const doorFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, DOOR_H + 0.12, 0.24), frameMat);
+doorFrameR.position.set(doorR + 0.05, (DOOR_H + 0.12) / 2, WALL_Z + 0.03);
+doorFrameR.castShadow = true; scene.add(doorFrameR);
+const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.24, 0.16, 0.26), frameMat);
+doorLintel.position.set(DOOR_X, DOOR_H + 0.06, WALL_Z + 0.03);
+doorLintel.castShadow = true; scene.add(doorLintel);
+
+// Hinged 3D paneled wooden gate/door swinging outward into the sunlit backyard (-Z)
+const doorHinge = new THREE.Group();
+doorHinge.position.set(doorL, 0, WALL_Z - 0.02);
+scene.add(doorHinge);
+
+const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.54, metalness: 0.05 });
+const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, DOOR_H, 0.08), doorWoodMat);
+doorPanel.position.set(DOOR_W / 2, DOOR_H / 2, 0);
+doorPanel.castShadow = true;
+doorPanel.receiveShadow = true;
+doorHinge.add(doorPanel);
+
+// Classic raised/recessed molding rectangles on both sides of the door
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x6f4729, roughness: 0.62 });
+for (const [py, ph] of [[2.18, 1.02], [0.84, 1.12]]) {
+  const mold = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W - 0.42, ph, 0.095), trimMat);
+  mold.position.set(DOOR_W / 2, py, 0);
+  doorHinge.add(mold);
+}
+
+// Brass round doorknob + plate
+const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.28, metalness: 0.82 });
+const knobPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.105, 16), brassMat);
+knobPlate.rotation.x = Math.PI / 2;
+knobPlate.position.set(DOOR_W - 0.22, 1.38, 0);
+doorHinge.add(knobPlate);
+const knobBall = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), brassMat);
+knobBall.position.set(DOOR_W - 0.22, 1.38, 0.09);
+doorHinge.add(knobBall);
+
+// Live 2D Cellfie paper canvas mounted on a 3D framed studio board
+const BW = 1280;
+const BH = 720;
+const boardCanvas = document.createElement('canvas');
+boardCanvas.width = BW;
+boardCanvas.height = BH;
+const bctx = boardCanvas.getContext('2d');
+
+const paperBg = document.createElement('canvas');
+paperBg.width = BW;
+paperBg.height = BH;
+{
+  const p = paperBg.getContext('2d');
+  const g = p.createRadialGradient(BW * 0.55, BH * 0.44, 50, BW * 0.5, BH * 0.5, BW * 0.78);
+  g.addColorStop(0, '#f5efe4');
+  g.addColorStop(0.55, '#dfd5c3');
+  g.addColorStop(1, '#bfb39f');
+  p.fillStyle = g;
+  p.fillRect(0, 0, BW, BH);
+  let seed = 314;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 4200; i++) {
+    p.fillStyle = i % 2 === 0 ? 'rgba(255,252,240,0.05)' : 'rgba(28,25,23,0.036)';
+    p.fillRect(rand() * BW, rand() * BH, 2, 2);
+  }
+  p.strokeStyle = 'rgba(28,25,23,0.045)';
+  p.lineWidth = 1.4;
+  for (let i = 0; i < 10; i++) {
+    p.beginPath();
+    p.moveTo(rand() * BW, rand() * BH);
+    p.lineTo(rand() * BW, rand() * BH);
+    p.stroke();
+  }
+}
+
+const boardTex = new THREE.CanvasTexture(boardCanvas);
+boardTex.colorSpace = THREE.SRGBColorSpace;
+boardTex.minFilter = THREE.LinearFilter;
+
+const BOARD_W = 5.4;
+const BOARD_H = 3.04;
+const BOARD_X = 0.55;
+const BOARD_Y = 1.66;
+const BOARD_Z = -0.35;
+
+const boardGroup = new THREE.Group();
+boardGroup.position.set(BOARD_X, BOARD_Y, BOARD_Z);
+scene.add(boardGroup);
+
+const paperMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(BOARD_W, BOARD_H),
+  new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.92, metalness: 0.0 })
+);
+paperMesh.receiveShadow = true;
+boardGroup.add(paperMesh);
+
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.65, metalness: 0.08 });
+const frameT = 0.14;
+const frameD = 0.14;
+let rightRailMesh = null;
+[
+  [BOARD_W + frameT * 2, frameT, frameD, 0, BOARD_H / 2 + frameT / 2, -0.02],
+  [BOARD_W + frameT * 2 + 0.16, frameT * 1.15, frameD * 1.8, 0, -BOARD_H / 2 - frameT / 2, 0.04],
+  [frameT, BOARD_H, frameD, -BOARD_W / 2 - frameT / 2, 0, -0.02],
+  [frameT, BOARD_H, frameD, BOARD_W / 2 + frameT / 2, 0, -0.02],
+].forEach(([w, h, d, x, y, z], idx) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  boardGroup.add(m);
+  if (idx === 3) rightRailMesh = m;
+});
+
+// 3D wooden splinters that fly out when the right board wall breaks at 50.1s!
+const splinters = Array.from({ length: 8 }, (_, i) => {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18 + (i % 3) * 0.08, 0.06 + (i % 2) * 0.04, 0.06),
+    woodMat
+  );
+  m.visible = false;
+  m.castShadow = true;
+  scene.add(m);
+  return {
+    mesh: m,
+    vx: 1.8 + (i % 4) * 0.75,
+    vy: 1.6 + (i % 3) * 0.85,
+    vz: 0.4 + ((i % 2) * 0.5),
+    rx: 4.5 + i * 0.7,
+    rz: -6.0 - i * 0.9,
+    y0: BOARD_Y - 0.55 + ((i % 4) - 1.5) * 0.25,
+  };
+});
+
+// Live 3D escaping stickman billboards so BOTH stickmen physically dash off the right edge of the screen!
+function makeEscapeActor() {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 420;
+  const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.55, 2.04),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+  );
+  mesh.visible = false;
+  scene.add(mesh);
+  return { canvas: c, ctx: g, tex, mesh };
+}
+const escapeHero = makeEscapeActor();
+const escapeCopy = makeEscapeActor();
+
+const legH = BOARD_Y - BOARD_H / 2 + 0.14;
+for (const lx of [-2.05, 2.05]) {
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, legH, 0.14), woodMat);
+  leg.position.set(lx, -BOARD_H / 2 - legH / 2, -0.12);
+  leg.castShadow = true;
+  boardGroup.add(leg);
+}
+
+function boardToWorld(bx, by, zOffset = 0.05) {
+  return new THREE.Vector3(
+    BOARD_X + (bx / BW - 0.5) * BOARD_W,
+    BOARD_Y + (0.5 - by / BH) * BOARD_H,
+    BOARD_Z + zOffset
+  );
+}
+
+// Existing XtraAnim 3D Pi character (traces with bare hand, zero extra props)
+const pi = createPiCharacter({ characterId: 'pi', scale: 1.0 });
+pi.root.traverse(obj => {
+  if (obj.isMesh) {
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+  }
+});
+scene.add(pi.root);
+
+// Crisp '?' sprite dynamically placed above Pi's real head Box3
+function makePopupSprite(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.font = 'bold 176px "Comic Sans MS", cursive, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#fffefc';
+  g.lineWidth = 34;
+  g.strokeText(text, 128, 134);
+  g.fillStyle = color;
+  g.fillText(text, 128, 134);
+  g.strokeStyle = '#1c1917';
+  g.lineWidth = 10;
+  g.strokeText(text, 128, 134);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.visible = false;
+  scene.add(sp);
+  return sp;
+}
+const piQues = makePopupSprite('?', '#2563eb');
+const headBox = new THREE.Box3();
+const headCenterTmp = new THREE.Vector3();
+
+function placeAbovePiHead(sprite, scale = 0.6, gap = 0.28) {
+  pi.root.updateMatrixWorld(true);
+  headBox.setFromObject(pi.rig.headGroup);
+  headBox.getCenter(headCenterTmp);
+  sprite.visible = true;
+  sprite.position.set(headCenterTmp.x, headBox.max.y + gap, headCenterTmp.z + 0.15);
+  sprite.scale.set(scale, scale, 1);
+}
+
+// 100% original synthesized Web Audio SFX locked to the calm 34s timeline
+try {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const ac = new AC();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t0 = ac.currentTime;
+    const tone = (start, dur, f0, f1, type = 'sine', vol = 0.14) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0 + start);
+      o.frequency.exponentialRampToValueAtTime(Math.max(24, f1), t0 + start + dur);
+      g.gain.setValueAtTime(0.001, t0 + start);
+      g.gain.linearRampToValueAtTime(vol, t0 + start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+      o.connect(g).connect(ac.destination);
+      o.start(t0 + start);
+      o.stop(t0 + start + dur + 0.02);
+    };
+    const noise = (start, dur, freq, vol = 0.05) => {
+      const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const filt = ac.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.value = freq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(vol, t0 + start);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+      src.connect(filt).connect(g).connect(ac.destination);
+      src.start(t0 + start);
+    };
+    // Calm entry footsteps (matches speed: 0.68 -> ~0.88s per step)
+    for (let bt = 0.4; bt <= 3.7; bt += 0.88) tone(bt, 0.09, 175, 88, 'triangle', 0.07);
+    // Careful teacher hand-trace strokes (6 distinct strokes with quiet lift gaps!)
+    noise(4.0, 1.05, 2900, 0.042);   // head circle
+    tone(4.05, 0.95, 520, 680, 'sine', 0.025);
+    noise(5.4, 0.58, 2550, 0.042);   // spine
+    noise(6.3, 0.54, 2750, 0.04);    // left arm
+    noise(7.1, 0.54, 2850, 0.04);    // right arm
+    noise(7.95, 0.58, 2400, 0.042);  // left leg
+    noise(8.8, 0.58, 2350, 0.042);   // right leg
+    tone(9.55, 0.2, 523, 659, 'sine', 0.1);
+    tone(9.78, 0.34, 659, 784, 'sine', 0.1);
+    // Calm exit footsteps toward wall switch + suspicious pause
+    for (let bt = 10.9; bt <= 12.1; bt += 0.85) tone(bt, 0.08, 170, 86, 'triangle', 0.06);
+    // GAG #1: stickman sneaks ONE step -> hears Pi turn -> zips back!
+    tone(11.15, 0.20, 520, 860, 'sine', 0.09);
+    tone(11.45, 0.07, 310, 195, 'sine', 0.07);
+    tone(12.10, 0.14, 660, 940, 'square', 0.08);
+    noise(12.18, 0.18, 2200, 0.12);
+    tone(12.50, 0.10, 520, 260, 'sine', 0.09);
+    // Pi curious hum while checking board
+    tone(12.85, 0.26, 210, 250, 'triangle', 0.07);
+    // Calm walk to door + crisp door latch open SFX!
+    for (let bt = 14.0; bt <= 15.8; bt += 0.85) tone(bt, 0.08, 170, 86, 'triangle', 0.06);
+    tone(15.85, 0.08, 1100, 420, 'square', 0.11); // doorknob turn click
+    tone(16.05, 0.45, 220, 310, 'sawtooth', 0.032); // soft wooden door swing
+    // GAG #2: Stickman wakes up, walks out & full fight combo!
+    tone(16.35, 0.26, 440, 880, 'sine', 0.11);
+    for (const bt of [17.7, 18.25, 18.8, 19.35]) tone(bt, 0.06, 300, 195, 'sine', 0.06);
+    noise(20.65, 0.16, 1400, 0.10);
+    tone(20.72, 0.15, 480, 170, 'triangle', 0.11); // lungePunch POW!
+    noise(21.60, 0.20, 1600, 0.12);
+    tone(21.70, 0.20, 560, 145, 'sawtooth', 0.10); // sideKick SMASH!
+    noise(22.65, 0.16, 1500, 0.11);
+    tone(22.70, 0.16, 620, 200, 'triangle', 0.10); // comboPunch!
+    // Alert '!' + panic zip-dash straight back BEFORE Pi looks!
+    tone(23.40, 0.18, 620, 940, 'square', 0.10);
+    noise(23.58, 0.24, 2200, 0.15);
+    tone(23.58, 0.30, 980, 220, 'triangle', 0.15);
+    tone(24.22, 0.12, 540, 280, 'sine', 0.12);
+    // Calm return footsteps (stickman already frozen!)
+    for (let bt = 24.8; bt <= 27.6; bt += 0.88) tone(bt, 0.08, 175, 88, 'triangle', 0.065);
+    tone(28.55, 0.30, 195, 240, 'triangle', 0.08);
+    // Calm final exit footsteps
+    for (let bt = 30.2; bt <= 35.0; bt += 0.88) tone(bt, 0.08, 170, 86, 'triangle', 0.06);
+    // Subtle innocent ending sparkle -> Act 3 finale!
+    tone(36.05, 0.22, 659, 988, 'sine', 0.09);
+    // Round 2 fight action (WHAM! / BAM!)
+    noise(38.10, 0.16, 1450, 0.11); tone(38.14, 0.16, 460, 160, 'triangle', 0.11);
+    noise(39.00, 0.20, 1550, 0.12); tone(39.05, 0.20, 540, 140, 'sawtooth', 0.10);
+    // Stickman draws his OWN COPY (6 strokes!)
+    noise(40.3, 0.72, 2850, 0.04); noise(41.15, 0.45, 2550, 0.04);
+    noise(41.75, 0.42, 2750, 0.038); noise(42.30, 0.42, 2850, 0.038);
+    noise(42.85, 0.48, 2400, 0.04); noise(43.45, 0.48, 2350, 0.04);
+    tone(44.55, 0.24, 523, 880, 'sine', 0.12);
+    // Breaking the right wooden board wall!
+    noise(47.45, 0.22, 920, 0.14); tone(47.45, 0.20, 260, 75, 'sawtooth', 0.13); // CRACK!
+    noise(48.75, 0.26, 780, 0.16); tone(48.75, 0.24, 240, 62, 'square', 0.14);   // CRUNCH!
+    noise(50.05, 0.42, 620, 0.20); tone(50.05, 0.36, 320, 48, 'sawtooth', 0.16); // BREAK!
+    // BOTH stickmen zip-dash off the screen!
+    noise(50.70, 0.35, 2100, 0.15); tone(50.70, 0.38, 920, 180, 'triangle', 0.14);
+    noise(51.15, 0.35, 2200, 0.14); tone(51.15, 0.38, 980, 200, 'triangle', 0.13);
+  }
+} catch {}
+
+function samplePosePts(clipName, clipT, opts = {}) {
+  const clip = BVH_CLIPS[clipName] || BVH_CLIPS.walk;
+  const frames = clip.frames;
+  const raw = clipT * clip.fps;
+  const looped = ((raw % frames.length) + frames.length) % frames.length;
+  const i0 = Math.floor(looped);
+  const i1 = (i0 + 1) % frames.length;
+  const f = looped - i0;
+  const sc = opts.scale ?? 1;
+  const facing = opts.facing ?? 1;
+  const ox = opts.x ?? 0;
+  const oy = opts.y ?? 0;
+  const pt = k => {
+    const idx = clip.keys.indexOf(k) * 2;
+    return {
+      x: ox + lerp(frames[i0][idx], frames[i1][idx], f) * sc * facing,
+      y: oy + lerp(frames[i0][idx + 1], frames[i1][idx + 1], f) * sc,
+    };
+  };
+  const neck = pt('neck');
+  const head0 = pt('head');
+  const dx = head0.x - neck.x;
+  const dy = head0.y - neck.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const hr = (opts.headRadius ?? 21.5) * sc;
+  return {
+    hips: pt('hips'), spine: pt('spine'), neck,
+    cx: neck.x + (dx / d) * hr * 0.96,
+    cy: neck.y + (dy / d) * hr * 0.96,
+    hr,
+    le: pt('le'), lh: pt('lh'),
+    re: pt('re'), rh: pt('rh'),
+    lk: pt('lk'), lf: pt('lf'),
+    rk: pt('rk'), rf: pt('rf'),
+  };
+}
+
+// Six deliberate teacher strokes with brief lift/pause windows between each body part.
+const TEACHER_STROKES = [
+  { t0: 4.0, t1: 5.1, part: 0 },   // head circle (careful smooth sweep)
+  { t0: 5.4, t1: 6.0, part: 1 },   // spine down from neck to hips
+  { t0: 6.3, t1: 6.85, part: 2 },  // left arm
+  { t0: 7.1, t1: 7.65, part: 3 },  // right arm
+  { t0: 7.95, t1: 8.55, part: 4 }, // left leg down to floor
+  { t0: 8.8, t1: 9.4, part: 5 },   // right leg down to floor
+];
+
+function evalStrokeParts(pose, t, S, dashedOnly = false, schedule = TEACHER_STROKES) {
+  const quadPt = (p0, p1, p2, u) => {
+    const omt = 1 - u;
+    return {
+      x: omt * omt * p0.x + 2 * omt * u * p1.x + u * u * p2.x,
+      y: omt * omt * p0.y + 2 * omt * u * p1.y + u * u * p2.y,
+    };
+  };
+  const strokeSeg = (p0, p1, p2, u) => {
+    if (u <= 0) return null;
+    const steps = 18;
+    const end = Math.max(1, Math.round(steps * clamp(u)));
+    bctx.beginPath();
+    bctx.moveTo(p0.x, p0.y);
+    let last = p0;
+    for (let i = 1; i <= end; i++) {
+      const q = quadPt(p0, p1, p2, i / steps);
+      bctx.lineTo(q.x, q.y);
+      last = q;
+    }
+    bctx.stroke();
+    return last;
+  };
+  const startOf = idx => {
+    if (idx === 0) return { x: pose.cx, y: pose.cy - pose.hr };
+    if (idx === 1 || idx === 2 || idx === 3) return pose.neck;
+    return pose.hips;
+  };
+  const endOf = idx => {
+    if (idx === 0) return { x: pose.cx, y: pose.cy - pose.hr };
+    if (idx === 1) return pose.hips;
+    if (idx === 2) return pose.lh;
+    if (idx === 3) return pose.rh;
+    if (idx === 4) return pose.lf;
+    return pose.rf;
+  };
+  const drawPart = (idx, u) => {
+    if (idx === 0) {
+      const a0 = -Math.PI * 0.5;
+      const a1 = a0 + Math.PI * 2 * clamp(u);
+      bctx.beginPath();
+      bctx.arc(pose.cx, pose.cy, pose.hr, a0, a1);
+      bctx.stroke();
+      return { x: pose.cx + Math.cos(a1) * pose.hr, y: pose.cy + Math.sin(a1) * pose.hr };
+    }
+    if (idx === 1) return strokeSeg(pose.neck, pose.spine, pose.hips, u);
+    if (idx === 2) return strokeSeg(pose.neck, pose.le, pose.lh, u);
+    if (idx === 3) return strokeSeg(pose.neck, pose.re, pose.rh, u);
+    if (idx === 4) return strokeSeg(pose.hips, pose.lk, pose.lf, u);
+    return strokeSeg(pose.hips, pose.rk, pose.rf, u);
+  };
+
+  if (dashedOnly) {
+    bctx.save();
+    bctx.lineCap = 'round';
+    bctx.lineJoin = 'round';
+    bctx.setLineDash([12 * S, 13 * S]);
+    bctx.strokeStyle = 'rgba(28,25,23,0.34)';
+    bctx.lineWidth = 6 * S;
+    for (let i = 0; i < 6; i++) drawPart(i, 1);
+    bctx.restore();
+    return null;
+  }
+
+  const prog = schedule.map(s => (t <= s.t0 ? 0 : t >= s.t1 ? 1 : EASING.easeInOutCubic((t - s.t0) / (s.t1 - s.t0))));
+  const lw = 10.5 * STICK_SCALE;
+  const ow = 10.0 * STICK_SCALE;
+  bctx.save();
+  bctx.lineCap = 'round';
+  bctx.lineJoin = 'round';
+  // Pass 1: exact match to drawBvhStickman('cellfie') paper cutout drop shadow
+  bctx.save();
+  bctx.translate(4.5 * STICK_SCALE, 6.5 * STICK_SCALE);
+  bctx.strokeStyle = 'rgba(28,25,23,0.20)';
+  bctx.lineWidth = lw + ow;
+  bctx.shadowColor = 'rgba(28,25,23,0.22)';
+  bctx.shadowBlur = 10 * STICK_SCALE;
+  for (let i = 0; i < 6; i++) if (prog[i] > 0) drawPart(i, prog[i]);
+  bctx.restore();
+  // Pass 2: crisp white sticker outline
+  bctx.strokeStyle = '#fffefc';
+  bctx.lineWidth = lw + ow;
+  for (let i = 0; i < 6; i++) if (prog[i] > 0) drawPart(i, prog[i]);
+  // Pass 3: golden-amber vertical gradient matching drawBvhStickman identically
+  const grad = bctx.createLinearGradient(0, pose.cy - pose.hr, 0, Math.max(pose.lf.y, pose.rf.y, STICK_FLOOR_Y));
+  grad.addColorStop(0.0, '#fde047');
+  grad.addColorStop(0.52, '#fbbf24');
+  grad.addColorStop(1.0, '#f59e0b');
+  bctx.strokeStyle = grad;
+  bctx.lineWidth = lw;
+  let activeTip = null;
+  for (let i = 0; i < 6; i++) {
+    if (prog[i] > 0) {
+      const p = drawPart(i, prog[i]);
+      if (prog[i] < 1 && p) activeTip = p;
+    }
+  }
+  // Pass 4: specular arc on hollow head ring once drawn
+  if (prog[0] >= 1) {
+    bctx.strokeStyle = 'rgba(255,252,230,0.48)';
+    bctx.lineWidth = Math.max(1.2, lw * 0.22);
+    bctx.beginPath();
+    bctx.arc(pose.cx, pose.cy, pose.hr - lw * 0.14, Math.PI * 1.05, Math.PI * 1.68);
+    bctx.stroke();
+  }
+  bctx.restore();
+
+  if (activeTip) return { tip: activeTip, touching: true };
+
+  // During pause/lift gaps between strokes, arc the bare hand smoothly to the next starting point.
+  for (let i = 0; i < schedule.length - 1; i++) {
+    const a = schedule[i];
+    const b = schedule[i + 1];
+    if (t >= a.t1 && t < b.t0) {
+      const u = smooth((t - a.t1) / (b.t0 - a.t1));
+      const p0 = endOf(a.part);
+      const p1 = startOf(b.part);
+      return {
+        tip: {
+          x: lerp(p0.x, p1.x, u),
+          y: lerp(p0.y, p1.y, u) - Math.sin(u * Math.PI) * 28,
+        },
+        touching: false,
+      };
+    }
+  }
+  return { tip: endOf(5), touching: false };
+}
+
+const STICK_SCALE = 1.95;
+const STICK_HOME_X = BW * 0.72;
+const STICK_FLOOR_Y = BH * 0.78;
+const HOME_CLIP = 'avm_think';
+const HOME_CLIP_T = 0.0;
+const homePose = samplePosePts(HOME_CLIP, HOME_CLIP_T, { x: STICK_HOME_X, y: STICK_FLOOR_Y, scale: STICK_SCALE, facing: -1 });
+const COPY_X = STICK_HOME_X; // Decoy copy drawn directly inside the exact original home spot!
+const copyPose = homePose;
+
+// Draw the hero stickman squatting with planted feet and exact 2-bone IK hand locked onto (tipX, tipY)
+// with literal 0px air gap on all 6 strokes (head, spine, arms, and bottom of both legs).
+function drawTracingStickman(tipX, tipY, floorY, S) {
+  const L1 = 76.1;
+  const L2 = 66.0;
+  const hr = 21.5 * S;
+  const hx = tipX - 86;
+  const neckY = clamp(tipY - 28, floorY - 271, floorY - 110);
+  const hipY = clamp(neckY + 110, floorY - 160, floorY - 54);
+  const kneeX = hx + 36;
+  const kneeY = (hipY + floorY) * 0.52;
+  const lf = { x: hx - 32, y: floorY - 6 };
+  const rf = { x: hx + 32, y: floorY - 6 };
+  const lk = { x: kneeX - 14, y: kneeY };
+  const rk = { x: kneeX + 12, y: kneeY };
+  const sp = { x: hx + 8, y: (neckY + hipY) * 0.5 };
+  const cx = hx + 6;
+  const cy = neckY - hr * 0.96;
+
+  // Exact 2D Law-of-Cosines IK from hero shoulder (hx, neckY) -> exact glowing trace tip (tipX, tipY)
+  const dx = tipX - hx;
+  const dy = tipY - neckY;
+  const distRaw = Math.hypot(dx, dy) || 1;
+  const d = clamp(distRaw, 18, L1 + L2 - 1.0);
+  const baseAng = Math.atan2(dy, dx);
+  const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const elbowBend = Math.acos(cosA); // elbow drops naturally below arm line
+  const elbow = {
+    x: hx + Math.cos(baseAng + elbowBend) * L1,
+    y: neckY + Math.sin(baseAng + elbowBend) * L1,
+  };
+  const hand = {
+    x: tipX,
+    y: tipY,
+  };
+  // Relaxed balance arm behind hip
+  const balElbow = { x: hx - 42, y: neckY + 56 };
+  const balHand = { x: hx - 58, y: neckY + 116 };
+
+  const traceBody = () => {
+    bctx.beginPath();
+    bctx.moveTo(hx, hipY); bctx.quadraticCurveTo(lk.x, lk.y, lf.x, lf.y);
+    bctx.moveTo(hx, hipY); bctx.quadraticCurveTo(rk.x, rk.y, rf.x, rf.y);
+    bctx.moveTo(hx, hipY); bctx.quadraticCurveTo(sp.x, sp.y, hx, neckY);
+    bctx.moveTo(hx, neckY); bctx.quadraticCurveTo(balElbow.x, balElbow.y, balHand.x, balHand.y);
+    bctx.moveTo(hx, neckY); bctx.quadraticCurveTo(elbow.x, elbow.y, hand.x, hand.y);
+    bctx.moveTo(cx + hr, cy); bctx.arc(cx, cy, hr, 0, Math.PI * 2);
+  };
+
+  const lw = 10.5 * S;
+  const ow = 10.0 * S;
+  bctx.save();
+  bctx.lineCap = 'round';
+  bctx.lineJoin = 'round';
+  bctx.save();
+  bctx.translate(4.5 * S, 6.5 * S);
+  bctx.strokeStyle = 'rgba(28,25,23,0.20)';
+  bctx.lineWidth = lw + ow;
+  bctx.shadowColor = 'rgba(28,25,23,0.22)';
+  bctx.shadowBlur = 10 * S;
+  traceBody(); bctx.stroke();
+  bctx.restore();
+  bctx.strokeStyle = '#fffefc'; bctx.lineWidth = lw + ow; traceBody(); bctx.stroke();
+  const grad = bctx.createLinearGradient(0, cy - hr, 0, floorY);
+  grad.addColorStop(0.0, '#fde047'); grad.addColorStop(0.52, '#fbbf24'); grad.addColorStop(1.0, '#f59e0b');
+  bctx.strokeStyle = grad; bctx.lineWidth = lw; traceBody(); bctx.stroke();
+  bctx.strokeStyle = 'rgba(255,252,230,0.48)';
+  bctx.lineWidth = Math.max(1.2, lw * 0.22);
+  bctx.beginPath(); bctx.arc(cx, cy, hr - lw * 0.14, Math.PI * 1.05, Math.PI * 1.68); bctx.stroke();
+  bctx.restore();
+}
+const COPY_STROKES = [
+  { t0: 40.30, t1: 41.02, part: 0 },
+  { t0: 41.15, t1: 41.60, part: 1 },
+  { t0: 41.75, t1: 42.17, part: 2 },
+  { t0: 42.30, t1: 42.72, part: 3 },
+  { t0: 42.85, t1: 43.32, part: 4 },
+  { t0: 43.45, t1: 43.95, part: 5 },
+];
+
+// Draw escalating jagged wall crack / shattered hole on the right edge of the board
+function drawWallBreach(level, t) {
+  if (level <= 0) return;
+  bctx.save();
+  if (level >= 3) {
+    // Dark jagged hole punched clean through the right board edge
+    bctx.fillStyle = '#c8bda8';
+    bctx.beginPath();
+    bctx.moveTo(BW, STICK_FLOOR_Y - 340);
+    bctx.lineTo(BW - 82, STICK_FLOOR_Y - 295);
+    bctx.lineTo(BW - 122, STICK_FLOOR_Y - 220);
+    bctx.lineTo(BW - 96, STICK_FLOOR_Y - 140);
+    bctx.lineTo(BW - 134, STICK_FLOOR_Y - 52);
+    bctx.lineTo(BW - 72, STICK_FLOOR_Y + 4);
+    bctx.lineTo(BW, STICK_FLOOR_Y + 12);
+    bctx.closePath();
+    bctx.fill();
+    bctx.strokeStyle = '#4e3521';
+    bctx.lineWidth = 7;
+    bctx.stroke();
+  }
+  bctx.strokeStyle = '#1c1917';
+  bctx.lineCap = 'round';
+  bctx.lineJoin = 'round';
+  const cracks = [
+    [[BW, STICK_FLOOR_Y - 180], [BW - 52, STICK_FLOOR_Y - 196], [BW - 96, STICK_FLOOR_Y - 154], [BW - 136, STICK_FLOOR_Y - 172]],
+    [[BW - 52, STICK_FLOOR_Y - 196], [BW - 68, STICK_FLOOR_Y - 248], [BW - 110, STICK_FLOOR_Y - 280]],
+    [[BW, STICK_FLOOR_Y - 108], [BW - 58, STICK_FLOOR_Y - 88], [BW - 108, STICK_FLOOR_Y - 112]],
+    [[BW, STICK_FLOOR_Y - 270], [BW - 44, STICK_FLOOR_Y - 292], [BW - 92, STICK_FLOOR_Y - 318]],
+  ];
+  const count = level === 1 ? 2 : 4;
+  bctx.lineWidth = level >= 2 ? 6.5 : 4.5;
+  for (let i = 0; i < count; i++) {
+    bctx.beginPath();
+    cracks[i].forEach(([cx, cy], idx) => idx === 0 ? bctx.moveTo(cx, cy) : bctx.lineTo(cx, cy));
+    bctx.stroke();
+  }
+  bctx.restore();
+}
+
+function drawTraceGlow(x, y, t) {
+  const pulse = 1 + Math.sin(t * 22) * 0.16;
+  bctx.save();
+  const g = bctx.createRadialGradient(x, y, 2, x, y, 24 * pulse);
+  g.addColorStop(0, 'rgba(255,252,235,0.92)');
+  g.addColorStop(0.5, 'rgba(250,204,21,0.46)');
+  g.addColorStop(1, 'rgba(250,204,21,0)');
+  bctx.fillStyle = g;
+  bctx.beginPath();
+  bctx.arc(x, y, 24 * pulse, 0, Math.PI * 2);
+  bctx.fill();
+  bctx.strokeStyle = 'rgba(255,254,252,0.85)';
+  bctx.lineWidth = 3;
+  bctx.beginPath();
+  bctx.arc(x, y, 10 * pulse, 0, Math.PI * 2);
+  bctx.stroke();
+  bctx.restore();
+}
+
+function setCamera(t) {
+  // Single unbroken locked wide shot framing the outdoor door/gate, wooden board, stickman, and Pi cleanly.
+  let tx = -0.25, ty = 1.86, tz = 8.35, lx = -0.25, ly = 1.66;
+  // Subtle micro impact shake only on strikes / panic dash, returning cleanly to the exact same frame.
+  if (t >= 20.65 && t < 20.95) { const d = 1 - (t - 20.65) / 0.3; tx += Math.sin(t * 110) * 0.04 * d; }
+  if (t >= 21.60 && t < 21.95) { const d = 1 - (t - 21.60) / 0.35; tx += Math.sin(t * 115) * 0.06 * d; ty += Math.cos(t * 95) * 0.025 * d; }
+  if (t >= 22.65 && t < 22.95) { const d = 1 - (t - 22.65) / 0.3; tx += Math.sin(t * 108) * 0.045 * d; }
+  if (t >= 23.58 && t < 24.18) { tx += Math.sin(t * 95) * 0.022; }
+  if (t >= 38.10 && t < 38.40) { const d = 1 - (t - 38.10) / 0.3; tx += Math.sin(t * 112) * 0.045 * d; }
+  if (t >= 39.00 && t < 39.32) { const d = 1 - (t - 39.00) / 0.32; tx += Math.sin(t * 114) * 0.06 * d; }
+  if (t >= 47.45 && t < 47.82) { const d = 1 - (t - 47.45) / 0.37; tx += Math.sin(t * 116) * 0.08 * d; }
+  if (t >= 48.75 && t < 49.15) { const d = 1 - (t - 48.75) / 0.40; tx += Math.sin(t * 120) * 0.11 * d; }
+  if (t >= 50.05 && t < 50.65) { const d = 1 - (t - 50.05) / 0.60; tx += Math.sin(t * 124) * 0.15 * d; ty += Math.cos(t * 98) * 0.05 * d; }
+  camera.position.set(tx, ty, tz);
+  camera.lookAt(lx, ly, -0.35);
+}
+
+const handWorldTmp = new THREE.Vector3();
+const ikShoulderW = new THREE.Vector3();
+const ikTargetL = new THREE.Vector3();
+const ikDir = new THREE.Vector3();
+const ikPole = new THREE.Vector3();
+const ikElbowW = new THREE.Vector3();
+const ikUpperDir = new THREE.Vector3();
+const ikForeDir = new THREE.Vector3();
+const ikParentQ = new THREE.Quaternion();
+const ikLocalDir = new THREE.Vector3();
+const DOWN_AXIS = new THREE.Vector3(0, -1, 0);
+
+// Exact 3D Law-of-Cosines 2-bone IK aiming Pi's index fingertip straight onto targetWorld.
+function solveFingertipIK(arm, targetWorld, poleX = 0.35, poleY = -0.82, poleZ = 0.48) {
+  const L1 = 0.48;
+  const L2 = 0.565; // foreArmLen (0.46) + palm + straight index finger (~0.105)
+
+  pi.root.updateMatrixWorld(true);
+  arm.shoulderJoint.getWorldPosition(ikShoulderW);
+  ikDir.subVectors(targetWorld, ikShoulderW);
+  const distRaw = ikDir.length();
+  const d = clamp(distRaw, 0.14, L1 + L2 - 0.008);
+  if (distRaw > 1e-5) ikDir.divideScalar(distRaw);
+  else ikDir.set(0, -1, 0);
+
+  // Natural outward-downward elbow bend so arm stays readable in front of the board/wall.
+  ikPole.set(poleX, poleY, poleZ);
+  ikPole.addScaledVector(ikDir, -ikPole.dot(ikDir));
+  if (ikPole.lengthSq() < 1e-5) ikPole.set(0, -1, 0);
+  ikPole.normalize();
+
+  const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  ikElbowW.copy(ikShoulderW)
+    .addScaledVector(ikDir, L1 * cosA)
+    .addScaledVector(ikPole, L1 * sinA);
+
+  // Aim upper arm (-Y local axis) from shoulder -> elbow
+  arm.shoulderJoint.parent.getWorldQuaternion(ikParentQ).invert();
+  ikUpperDir.subVectors(ikElbowW, ikShoulderW).normalize();
+  ikLocalDir.copy(ikUpperDir).applyQuaternion(ikParentQ).normalize();
+  arm.shoulderJoint.quaternion.setFromUnitVectors(DOWN_AXIS, ikLocalDir);
+
+  // Aim forearm + hand (-Y local axis) from elbow -> exact fingertip target
+  arm.shoulderJoint.updateMatrixWorld(true);
+  arm.shoulderJoint.getWorldQuaternion(ikParentQ).invert();
+  ikForeDir.subVectors(targetWorld, ikElbowW).normalize();
+  ikLocalDir.copy(ikForeDir).applyQuaternion(ikParentQ).normalize();
+  arm.elbowJoint.quaternion.setFromUnitVectors(DOWN_AXIS, ikLocalDir);
+
+  // Subtle natural wrist tilt toward the board face
+  arm.wristJoint.rotation.set(0, 0, 0);
+  pi.root.updateMatrixWorld(true);
+}
+
+// Keep Pi's index finger pointing straight at the board (other fingers curled lightly).
+let prevMs = performance.now();
+const startMs = prevMs;
+let done = false;
+window.__sceneReady = true;
+
+function evalStickState(t) {
+  let x = STICK_HOME_X;
+  let y = STICK_FLOOR_Y;
+  let facing = -1;
+  let clip = HOME_CLIP;
+  let clipT = HOME_CLIP_T;
+  let loop = false;
+  let micro = [];
+  let dashDir = 0;
+  let sx = 1;
+  let sy = 1;
+  let showGhost = false;
+  let timing = 'ones';
+  let blendTo = null;
+
+  // GAG #1 (11.05 - 12.60s): The instant Pi turns his back, stickman sneaks ONE cheeky step forward,
+  // then zips straight back into its exact drawn pose BEFORE Pi looks back!
+  if (t >= 11.05 && t < 12.05) {
+    showGhost = true;
+    const lt = t - 11.05;
+    x = lerp(STICK_HOME_X, STICK_HOME_X - 118, smooth(clamp(lt / 0.85)));
+    clip = lt < 0.25 ? HOME_CLIP : 'walk';
+    clipT = lt < 0.25 ? HOME_CLIP_T : lt * 0.95;
+    loop = lt >= 0.25;
+    if (lt < 0.25) {
+      blendTo = { clip: 'walk', t: 0.05, weight: smooth(lt / 0.25), loop: true };
+    }
+    micro = ['headTilt'];
+  } else if (t >= 12.05 && t < 12.50) {
+    showGhost = true;
+    const u = easeOutExpo(clamp((t - 12.05) / 0.36));
+    facing = 1;
+    x = lerp(STICK_HOME_X - 118, STICK_HOME_X, u);
+    clip = 'dash';
+    clipT = u * 0.7;
+    loop = true;
+    dashDir = 1;
+    if (u > 0.65) {
+      blendTo = { clip: HOME_CLIP, t: HOME_CLIP_T, weight: smooth((u - 0.65) / 0.35), loop: false };
+    }
+  } else if (t >= 12.50 && t < 12.75) {
+    facing = -1;
+    x = STICK_HOME_X;
+    clip = HOME_CLIP; clipT = HOME_CLIP_T;
+    const sq = evalImpactSquash(t - 12.50, 0.22, 1.15, 0.88);
+    sx *= sq.sx; sy *= sq.sy;
+  // GAG #2 (16.20 - 24.40s): While Pi walks to the wall switch & turns on the fan,
+  // stickman wakes up again, walks out, and pulls off a full fight combo before zipping home!
+  } else if (t >= 16.20 && t < 17.35) {
+    const lt = t - 16.20;
+    if (lt < 0.65) {
+      clip = HOME_CLIP;
+      clipT = HOME_CLIP_T + smooth(lt / 0.65) * 0.65;
+      micro = lt < 0.28 ? ['breathe', 'tremble'] : ['breathe', 'headTilt'];
+      timing = 'twos';
+    } else {
+      const hu = clamp((lt - 0.65) / 0.5);
+      clip = HOME_CLIP; clipT = 0.65;
+      y -= Math.sin(hu * Math.PI) * 82;
+      sy = hu < 0.2 || hu > 0.8 ? 1.12 : 0.94;
+      sx = 1 / Math.sqrt(sy);
+    }
+  } else if (t >= 17.35 && t < 19.95) {
+    showGhost = true;
+    const lt = t - 17.35;
+    x = lerp(STICK_HOME_X, BW * 0.37, smooth(lt / 2.6));
+    loop = true;
+    if (lt < 0.4) {
+      clip = HOME_CLIP; clipT = 0.65;
+      blendTo = { clip: 'walk', t: lt * 0.95, weight: smooth(lt / 0.4), loop: true };
+    } else {
+      clip = 'walk'; clipT = lt * 0.95;
+    }
+  } else if (t >= 19.95 && t < 23.40) {
+    showGhost = true;
+    x = BW * 0.37;
+    if (t < 20.30) {
+      const u = clamp((t - 19.95) / 0.35);
+      clip = 'walk'; clipT = 2.6 * 0.95;
+      blendTo = { clip: 'punch2', t: 1.0, weight: smooth(u), loop: true };
+      micro = ['readyBounce'];
+    } else if (t < 21.20) {
+      const mv = STRIKE_MOVES.lungePunch;
+      const u = clamp((t - 20.30) / 0.90);
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, u); loop = false;
+      x = BW * 0.37 - easeOutCubic(clamp((t - 20.30) / 0.38)) * 42;
+    } else if (t < 22.25) {
+      const mv = STRIKE_MOVES.sideKick;
+      const u = clamp((t - 21.20) / 1.05);
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, u); loop = false;
+      x = BW * 0.34 - Math.sin(u * Math.PI) * 34;
+    } else if (t < 23.15) {
+      const mv = STRIKE_MOVES.comboPunch;
+      const u = clamp((t - 22.25) / 0.90);
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, u); loop = false;
+      x = BW * 0.34 - easeOutCubic(clamp((t - 22.25) / 0.35)) * 32;
+    } else {
+      clip = 'punch2'; clipT = 1.0; loop = true;
+      micro = ['readyBounce']; x = BW * 0.32;
+    }
+  } else if (t >= 23.40 && t < 23.58) {
+    showGhost = true;
+    x = BW * 0.32;
+    clip = 'avm_react'; clipT = 0.65; loop = false;
+    micro = ['tremble'];
+    const sq = evalImpactSquash(t - 23.40, 0.16, 0.84, 1.15);
+    sx *= sq.sx; sy *= sq.sy;
+  } else if (t >= 23.58 && t < 24.22) {
+    showGhost = true;
+    const u = easeOutExpo((t - 23.58) / 0.56);
+    facing = 1;
+    x = lerp(BW * 0.32, STICK_HOME_X, u);
+    clip = 'dash'; clipT = (t - 23.58) * 1.9; loop = true; dashDir = 1;
+    if (u > 0.72) {
+      blendTo = { clip: HOME_CLIP, t: HOME_CLIP_T, weight: smooth((u - 0.72) / 0.28), loop: false };
+    }
+  } else if (t >= 24.22 && t < 24.50) {
+    facing = -1;
+    x = STICK_HOME_X;
+    clip = HOME_CLIP; clipT = HOME_CLIP_T; loop = false;
+    const sq = evalImpactSquash(t - 24.22, 0.24, 1.2, 0.84);
+    sx *= sq.sx; sy *= sq.sy;
+  } else if (t >= 35.8 && t < 36.7) {
+    facing = -1; x = STICK_HOME_X; clip = HOME_CLIP; clipT = HOME_CLIP_T; micro = ['breathe'];
+  // ACT 3 FINALE: Round 2 fight -> draws own copy -> breaks right wall -> escapes screen!
+  } else if (t >= 36.7 && t < 37.6) {
+    showGhost = true;
+    const lt = t - 36.7;
+    x = lerp(STICK_HOME_X, BW * 0.44, smooth(lt / 0.9));
+    clip = 'walk'; clipT = lt * 1.1; loop = true;
+  } else if (t >= 37.6 && t < 39.6) {
+    showGhost = true;
+    x = BW * 0.44; facing = -1;
+    if (t < 38.55) {
+      const mv = STRIKE_MOVES.lungePunch;
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, clamp((t - 37.6) / 0.92)); loop = false;
+      x = BW * 0.44 - easeOutCubic(clamp((t - 37.6) / 0.4)) * 38;
+    } else {
+      const mv = STRIKE_MOVES.sideKick;
+      clip = mv.clip; clipT = lerp(mv.start, mv.end, clamp((t - 38.55) / 1.0)); loop = false;
+      x = BW * 0.41 - Math.sin(clamp((t - 38.55) / 1.0) * Math.PI) * 32;
+    }
+  } else if (t >= 39.6 && t < 40.3) {
+    showGhost = true;
+    facing = 1;
+    x = lerp(BW * 0.41, BW * 0.64, smooth((t - 39.6) / 0.7));
+    clip = 'walk'; clipT = (t - 39.6) * 1.2; loop = true;
+  } else if (t >= 40.3 && t < 44.5) {
+    showGhost = true;
+    facing = 1; x = BW * 0.64;
+    clip = HOME_CLIP; clipT = HOME_CLIP_T; loop = false;
+    micro = ['breathe'];
+  } else if (t >= 44.5 && t < 46.2) {
+    showGhost = true;
+    facing = 1; x = BW * 0.64; clip = HOME_CLIP; clipT = HOME_CLIP_T;
+    if (t >= 44.8 && t < 45.45) {
+      const hu = clamp((t - 44.8) / 0.65);
+      y -= Math.sin(hu * Math.PI) * 76;
+    }
+  } else if (t >= 46.2 && t < 47.0) {
+    showGhost = true;
+    facing = 1; x = lerp(BW * 0.64, BW * 0.84, smooth((t - 46.2) / 0.8));
+    clip = 'run'; clipT = (t - 46.2) * 1.5; loop = true;
+  } else if (t >= 47.0 && t < 48.2) {
+    showGhost = true;
+    facing = 1;
+    const mv = STRIKE_MOVES.lungePunch;
+    clip = mv.clip; clipT = lerp(mv.start, mv.end, clamp((t - 47.0) / 0.95)); loop = false;
+    x = BW * 0.84 + easeOutCubic(clamp((t - 47.0) / 0.4)) * 34;
+  } else if (t >= 48.2 && t < 49.55) {
+    showGhost = true;
+    facing = 1;
+    const mv = STRIKE_MOVES.sideKick;
+    clip = mv.clip; clipT = lerp(mv.start, mv.end, clamp((t - 48.2) / 1.15)); loop = false;
+    x = BW * 0.80 + Math.sin(clamp((t - 48.2) / 1.15) * Math.PI) * 42;
+  } else if (t >= 49.55 && t < 50.65) {
+    showGhost = true;
+    facing = 1;
+    const mv = STRIKE_MOVES.comboPunch;
+    clip = mv.clip; clipT = lerp(mv.start, mv.end, clamp((t - 49.55) / 0.95)); loop = false;
+    x = BW * 0.83 + easeOutCubic(clamp((t - 49.55) / 0.4)) * 48;
+  } else if (t >= 50.65) {
+    showGhost = true;
+    facing = 1;
+    const u = easeOutExpo(clamp((t - 50.65) / 0.55));
+    x = lerp(BW * 0.88, BW + 180, u);
+    clip = 'dash'; clipT = (t - 50.65) * 2.1; loop = true; dashDir = 1;
+  }
+
+  return { x, y, facing, clip, clipT: quantizeTime(clipT, timing, 24), loop, micro, dashDir, sx, sy, showGhost, blendTo };
+}
+
+const knobTargetW = new THREE.Vector3(doorR - 0.22, 1.38, WALL_Z + 0.08);
+
+function animate(now) {
+  const dt = Math.min(0.05, Math.max(0.008, (now - prevMs) / 1000));
+  prevMs = now;
+  const realT = Math.max(0, (now - startMs) / 1000);
+
+  // Door swings wide open (1.48 rad) BEFORE Pi crosses threshold, and closes ONLY AFTER Pi is fully clear!
+  let doorAng = 0;
+  if (realT >= 15.95 && realT < 16.85) doorAng = easeOutCubic((realT - 15.95) / 0.90) * 1.48;
+  else if (realT >= 16.85 && realT < 26.25) doorAng = 1.48;
+  else if (realT >= 26.25 && realT < 27.30) doorAng = lerp(1.48, 0.0, smooth((realT - 26.25) / 1.05));
+  else if (realT >= 32.35 && realT < 33.15) doorAng = easeOutCubic((realT - 32.35) / 0.80) * 1.48;
+  else if (realT >= 33.15) doorAng = 1.48;
+  doorHinge.rotation.y = doorAng;
+
+  // Brief hitstop flash right when stickman hears Pi turn back at 23.40s
+  let simT = realT;
+  let shockFlash = 0;
+  if (realT >= 23.40 && realT < 23.48) {
+    simT = 23.40;
+    shockFlash = 1 - (realT - 23.40) / 0.08;
+  } else if (realT >= 23.48) {
+    simT = realT - 0.08;
+  }
+
+  // 1. Live 2D Cellfie board canvas
+  bctx.drawImage(paperBg, 0, 0, BW, BH);
+  bctx.fillStyle = 'rgba(28,25,23,0.08)';
+  bctx.fillRect(0, STICK_FLOOR_Y + 4, BW, BH - STICK_FLOOR_Y);
+  bctx.strokeStyle = 'rgba(28,25,23,0.24)';
+  bctx.lineWidth = 3;
+  bctx.beginPath();
+  bctx.moveTo(0, STICK_FLOOR_Y + 4);
+  bctx.lineTo(BW, STICK_FLOOR_Y + 4);
+  bctx.stroke();
+
+  // Escalating jagged crack / shattered hole on the right edge of the board
+  const breachLevel = simT >= 50.05 ? 3 : simT >= 48.75 ? 2 : simT >= 47.45 ? 1 : 0;
+  drawWallBreach(breachLevel, realT);
+
+  const st = evalStickState(simT);
+  if (st.showGhost) evalStrokeParts(homePose, 9.5, STICK_SCALE * 0.68, true);
+  if (simT >= 44.5) evalStrokeParts(copyPose, 9.5, STICK_SCALE * 0.68, true);
+
+  // Draw the decoy copy cleanly inside the exact original home spot (40.3 - 44.5s),
+  // then leave the copy 100% FROZEN in its original pose forever while ONLY the hero breaks out!
+  let copyDrawState = null;
+  if (simT >= 40.3 && simT < 44.5) {
+    copyDrawState = evalStrokeParts(copyPose, simT, STICK_SCALE * 0.68, false, COPY_STROKES);
+    if (copyDrawState && copyDrawState.tip && copyDrawState.touching) {
+      drawTraceGlow(copyDrawState.tip.x, copyDrawState.tip.y, realT);
+    }
+  } else if (simT >= 44.5) {
+    bctx.fillStyle = 'rgba(28,25,23,0.18)';
+    bctx.beginPath(); bctx.ellipse(STICK_HOME_X, STICK_FLOOR_Y + 5, 42, 8.5, 0, 0, Math.PI * 2); bctx.fill();
+    drawBvhStickman(bctx, HOME_CLIP, HOME_CLIP_T, {
+      x: STICK_HOME_X, y: STICK_FLOOR_Y, scale: STICK_SCALE, facing: -1,
+      style: 'cellfie',
+      topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+      lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+      loop: false,
+    });
+  }
+
+  let traceState = null;
+  if (simT >= 4.0 && simT < 9.4) {
+    traceState = evalStrokeParts(homePose, simT, STICK_SCALE * 0.68, false);
+    if (traceState && traceState.tip && traceState.touching) {
+      drawTraceGlow(traceState.tip.x, traceState.tip.y, realT);
+    }
+  } else if (simT >= 9.4) {
+    const lift = Math.max(0, (STICK_FLOOR_Y - st.y) / 140);
+    bctx.fillStyle = `rgba(28,25,23,${lerp(0.2, 0.05, lift)})`;
+    bctx.beginPath();
+    bctx.ellipse(st.x, STICK_FLOOR_Y + 5, lerp(48, 22, lift), 9, 0, 0, Math.PI * 2);
+    bctx.fill();
+
+    if (st.dashDir) {
+      drawSpeedLines(bctx, st.x, st.y, st.dashDir, 0.5, STICK_SCALE * 0.85, 7);
+      for (let g = 2; g >= 1; g--) {
+        const gs = evalStickState(simT - g * 0.045);
+        bctx.save();
+        bctx.globalAlpha = g === 1 ? 0.30 : 0.14;
+        bctx.translate(gs.x, gs.y);
+        drawBvhStickman(bctx, gs.clip, gs.clipT, {
+          x: 0, y: 0, scale: STICK_SCALE, facing: gs.facing,
+          style: 'cellfie',
+          topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+          outlineColor: 'rgba(255,254,252,0.55)',
+          lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+          loop: gs.loop,
+        });
+        bctx.restore();
+      }
+    }
+
+    if (simT >= 20.60 && simT < 21.05) {
+      drawSmearArc(bctx, st.x - 108, st.y - 258, (simT - 20.60) / 0.45, 1.85, -1, '#fde047');
+      drawShockwave(bctx, st.x - 122, st.y - 258, (simT - 20.65) / 0.40, 1.15, '#f59e0b');
+      drawComicPopup(bctx, 'POW!', st.x - 150, st.y - 340, (simT - 20.65) / 0.45, 1.0, { color: '#f59e0b', size: 68, angle: -0.09 });
+    }
+    if (simT >= 21.55 && simT < 22.05) {
+      drawSmearArc(bctx, st.x - 160, st.y - 210, (simT - 21.55) / 0.50, 2.1, -1, '#dc2626');
+      drawShockwave(bctx, st.x - 185, st.y - 208, (simT - 21.62) / 0.42, 1.35, '#dc2626');
+      drawSparkShower(bctx, st.x - 185, st.y - 208, (simT - 21.62) / 0.42, 1.4, -1, '#fef08a', 10);
+      drawComicPopup(bctx, 'SMASH!', st.x - 185, st.y - 320, (simT - 21.62) / 0.45, 1.0, { color: '#dc2626', size: 64, angle: 0.08 });
+    }
+    if (simT >= 22.60 && simT < 23.08) {
+      drawSmearArc(bctx, st.x - 115, st.y - 245, (simT - 22.60) / 0.48, 1.9, -1, '#fde047');
+      drawSparkShower(bctx, st.x - 125, st.y - 245, (simT - 22.65) / 0.42, 1.25, -1, '#fde047', 9);
+    }
+
+    if (copyDrawState && copyDrawState.tip && simT >= 40.3 && simT < 44.5) {
+      drawTracingStickman(copyDrawState.tip.x, copyDrawState.tip.y, STICK_FLOOR_Y, STICK_SCALE);
+    } else {
+      const micro = evalMicroActions(st.micro, realT, Math.max(0, simT - 17.5), STICK_SCALE, st.facing);
+      bctx.save();
+      bctx.translate(st.x + micro.dx, st.y + micro.dy);
+      if (micro.rot) {
+        bctx.translate(0, -165);
+        bctx.rotate(micro.rot);
+        bctx.translate(0, 165);
+      }
+      bctx.scale(st.sx * micro.sx, st.sy * micro.sy);
+      drawBvhStickman(bctx, st.clip, st.clipT, {
+        x: 0, y: 0, scale: STICK_SCALE, facing: st.facing,
+        style: 'cellfie',
+        topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+        lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5,
+        loop: st.loop,
+        blendTo: st.blendTo || null,
+        ikHands: micro.ikHands || null,
+      });
+      bctx.restore();
+    }
+  }
+
+  if (simT >= 11.05 && simT < 11.65) {
+    drawSparkShower(bctx, homePose.cx, homePose.cy, (simT - 11.05) / 0.6, 1.15, 1, '#fde047', 8);
+  }
+  if (simT >= 12.10 && simT < 12.55) {
+    drawComicPopup(bctx, '!', st.x, st.y - 385, (simT - 12.10) / 0.45, 1.3, { color: '#f59e0b', size: 68, angle: -0.06 });
+  }
+  if (simT >= 12.48 && simT < 12.95) {
+    drawDustBurst(bctx, STICK_HOME_X, STICK_FLOOR_Y, (simT - 12.48) / 0.47, 1.2, 6);
+  }
+  if (simT >= 16.20 && simT < 16.85) {
+    drawSparkShower(bctx, homePose.cx, homePose.cy, (simT - 16.20) / 0.65, 1.45, 1, '#fde047', 12);
+  }
+  if (simT >= 17.25 && simT < 17.75) {
+    drawDustBurst(bctx, homePose.hips.x, STICK_FLOOR_Y, (simT - 17.25) / 0.5, 1.25, 6);
+  }
+  if (simT >= 23.40 && simT < 23.95) {
+    drawComicPopup(bctx, '!', st.x, st.y - 385, (simT - 23.40) / 0.55, 1.55, { color: '#f59e0b', size: 78, angle: -0.08 });
+  }
+  if (simT >= 24.20 && simT < 24.75) {
+    drawDustBurst(bctx, STICK_HOME_X, STICK_FLOOR_Y, (simT - 24.20) / 0.55, 1.65, 8);
+  }
+  if (simT >= 36.0 && simT < 36.85) {
+    drawSparkShower(bctx, homePose.cx, homePose.cy - 40, (simT - 36.0) / 0.85, 1.35, -1, '#fef08a', 9);
+  }
+  if (simT >= 38.05 && simT < 38.55) {
+    drawSmearArc(bctx, st.x - 108, st.y - 258, (simT - 38.05) / 0.5, 1.85, -1, '#fde047');
+    drawShockwave(bctx, st.x - 122, st.y - 258, (simT - 38.10) / 0.45, 1.15, '#f59e0b');
+    drawComicPopup(bctx, 'WHAM!', st.x - 150, st.y - 340, (simT - 38.10) / 0.5, 0.98, { color: '#f59e0b', size: 64, angle: -0.08 });
+  }
+  if (simT >= 38.95 && simT < 39.50) {
+    drawSmearArc(bctx, st.x - 155, st.y - 210, (simT - 38.95) / 0.55, 2.0, -1, '#dc2626');
+    drawShockwave(bctx, st.x - 180, st.y - 208, (simT - 39.00) / 0.5, 1.3, '#dc2626');
+    drawComicPopup(bctx, 'BAM!', st.x - 175, st.y - 320, (simT - 39.00) / 0.5, 1.0, { color: '#dc2626', size: 66, angle: 0.08 });
+  }
+  if (simT >= 44.50 && simT < 45.25) {
+    drawSparkShower(bctx, copyPose.cx, copyPose.cy, (simT - 44.50) / 0.75, 1.5, 1, '#fde047', 14);
+  }
+  if (simT >= 47.40 && simT < 47.95) {
+    drawShockwave(bctx, BW - 24, STICK_FLOOR_Y - 190, (simT - 47.40) / 0.55, 1.25, '#f59e0b');
+    drawComicPopup(bctx, 'CRACK!', BW - 185, STICK_FLOOR_Y - 300, (simT - 47.45) / 0.55, 0.96, { color: '#f59e0b', size: 60, angle: -0.09 });
+  }
+  if (simT >= 48.70 && simT < 49.30) {
+    drawShockwave(bctx, BW - 24, STICK_FLOOR_Y - 175, (simT - 48.70) / 0.6, 1.45, '#ef4444');
+    drawSparkShower(bctx, BW - 24, STICK_FLOOR_Y - 175, (simT - 48.70) / 0.6, 1.5, -1, '#fef08a', 12);
+    drawComicPopup(bctx, 'CRUNCH!', BW - 195, STICK_FLOOR_Y - 315, (simT - 48.75) / 0.55, 0.96, { color: '#ef4444', size: 58, angle: 0.08 });
+  }
+  if (simT >= 50.00 && simT < 50.70) {
+    drawShockwave(bctx, BW - 18, STICK_FLOOR_Y - 180, (simT - 50.00) / 0.7, 1.9, '#ef4444');
+    drawSparkShower(bctx, BW - 18, STICK_FLOOR_Y - 180, (simT - 50.00) / 0.7, 1.9, -1, '#fde047', 16);
+    drawDustBurst(bctx, BW - 30, STICK_FLOOR_Y, (simT - 50.00) / 0.7, 1.75, 10);
+    drawComicPopup(bctx, 'BREAK!', BW - 195, STICK_FLOOR_Y - 320, (simT - 50.05) / 0.65, 1.05, { color: '#ef4444', size: 70, angle: -0.07 });
+  }
+  if (shockFlash > 0.25) {
+    drawImpactFrame(bctx, BW, BH, (shockFlash - 0.25) / 0.75, '#f59e0b');
+  }
+  boardTex.needsUpdate = true;
+
+  // 3D shattered right board rail + flying wooden splinters!
+  if (rightRailMesh) {
+    if (realT >= 50.05) {
+      const bt = clamp((realT - 50.05) / 0.65);
+      const eb = easeOutCubic(bt);
+      rightRailMesh.position.set(BOARD_W / 2 + frameT / 2 + eb * 1.45, -eb * 0.55, -0.02 + eb * 0.35);
+      rightRailMesh.rotation.z = -eb * 0.88;
+    } else {
+      rightRailMesh.position.set(BOARD_W / 2 + frameT / 2, 0, -0.02);
+      rightRailMesh.rotation.z = 0;
+    }
+  }
+  splinters.forEach((sp, i) => {
+    if (realT >= 50.05 && realT < 53.6) {
+      const lt = realT - 50.05;
+      sp.mesh.visible = true;
+      sp.mesh.position.set(
+        BOARD_X + BOARD_W / 2 + sp.vx * lt,
+        Math.max(0.06, sp.y0 + sp.vy * lt - 4.8 * lt * lt),
+        BOARD_Z + 0.08 + sp.vz * lt
+      );
+      sp.mesh.rotation.set(sp.rx * lt, lt * 3.0, sp.rz * lt);
+    } else {
+      sp.mesh.visible = false;
+    }
+  });
+
+  // 3D escaping stickmen bursting OUT of the shattered right board wall and sprinting off screen!
+  const updateEscaper = (actor, tStart, yOff) => {
+    if (realT >= tStart && realT < tStart + 2.6) {
+      const lt = realT - tStart;
+      actor.mesh.visible = true;
+      actor.ctx.clearRect(0, 0, 320, 420);
+      drawBvhStickman(actor.ctx, 'dash', quantizeTime(lt * 2.2, 'ones', 24), {
+        x: 160, y: 392, scale: 1.68, facing: 1,
+        style: 'cellfie',
+        topColor: '#fde047', midColor: '#fbbf24', botColor: '#f59e0b',
+        lineWidth: 10.5, outlineWidth: 10.0, headRadius: 21.5, loop: true,
+      });
+      actor.tex.needsUpdate = true;
+      actor.mesh.position.set(BOARD_X + BOARD_W / 2 - 0.1 + lt * 2.75, BOARD_Y - 0.25 + yOff, BOARD_Z + 0.16);
+    } else {
+      actor.mesh.visible = false;
+    }
+  };
+  // ONLY the original hero escapes off the right edge of the screen; the drawn decoy stays frozen on the board!
+  updateEscaper(escapeHero, 50.90, 0.28);
+  escapeCopy.mesh.visible = false;
+
+  // 2. Drive the REAL 3D Pi character with calm strolling and careful 6-stroke teacher drawing
+  piQues.visible = false;
+  const STROLL = { speed: 0.68, stride: 0.78 };
+
+  if (realT < 4.0) {
+    const px = lerp(-2.45, 1.30, walkEase(realT / 4.0));
+    const pz = lerp(0.32, -0.08, smooth(clamp((realT - 2.0) / 2.0)));
+    pi.setPosition(px, 0, pz);
+    pi.setFacing(Math.PI * 0.44);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('happy', realT);
+  } else if (realT < 9.4) {
+    const tipWX = traceState && traceState.tip ? boardToWorld(traceState.tip.x, traceState.tip.y, 0.02).x : 1.74;
+    const drawPx = clamp(tipWX - 0.44, 1.18, 1.52);
+    pi.setPosition(drawPx, 0, -0.08);
+    pi.setFacing(Math.PI * 0.56); // 3/4 side-profile facing the drawing; true right hand faces camera
+    pi.setAction('idle', realT, dt);
+    if (traceState && traceState.tip) {
+      const lowAmt = clamp((traceState.tip.y - 360) / 220);
+      if (lowAmt > 0.01) {
+        // Gentle knee-bend crouch with flat ankles + hard-floor snap so sneakers stay solid on y = 0.
+        const theta = 0.58 * lowAmt;
+        const drop = 1.14 * (1 - Math.cos(theta));
+        pi.rig.pelvis.position.y -= drop;
+        pi.rig.leftLeg.hipJoint.rotation.x = -theta;
+        pi.rig.leftLeg.kneeJoint.rotation.x = 2 * theta;
+        pi.rig.leftLeg.footJoint.rotation.x = -theta;
+        pi.rig.rightLeg.hipJoint.rotation.x = -theta;
+        pi.rig.rightLeg.kneeJoint.rotation.x = 2 * theta;
+        pi.rig.rightLeg.footJoint.rotation.x = -theta;
+        pi.rig.torso.rotation.x = 0.28 * lowAmt;
+      }
+      pi.snapToGround(0);
+      const gy = clamp((0.55 - traceState.tip.y / BH) * 0.8, -0.32, 0.32);
+      pi.updateEyes(traceState.touching ? 'thinking' : 'happy', realT, 0.32, gy);
+      const zOff = traceState.touching ? 0.02 : 0.17;
+      const tipW = boardToWorld(traceState.tip.x, traceState.tip.y, zOff);
+      // rig.leftArm is Pi's anatomical right hand (near camera when facing the board).
+      solveFingertipIK(pi.rig.leftArm, tipW);
+    } else {
+      pi.updateEyes('happy', realT, 0.35, 0.1);
+    }
+  } else if (realT < 10.6) {
+    pi.setPosition(lerp(1.30, 0.55, smooth((realT - 9.4) / 0.7)), 0, lerp(-0.08, 0.45, smooth((realT - 9.4) / 0.7)));
+    pi.setFacing(Math.PI * 0.12);
+    pi.setAction('idle', realT, dt);
+    pi.updateEyes('laughing', realT);
+  } else if (realT < 12.25) {
+    // Pi turns his back and walks calmly left -> triggers GAG #1!
+    const px = lerp(0.55, -1.15, walkEase((realT - 10.6) / 1.65));
+    pi.setPosition(px, 0, 0.45);
+    pi.setFacing(-Math.PI * 0.5);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('happy', realT);
+  } else if (realT < 13.70) {
+    // Pi pauses and looks BACK suspiciously -> stickman ALREADY snapped home!
+    pi.setPosition(-1.15, 0, 0.45);
+    pi.setFacing(Math.PI * 0.44);
+    pi.setAction('idle', realT, dt);
+    pi.updateEyes('thinking', realT, 0.36, 0.04);
+    if (realT >= 12.55 && realT < 13.55) placeAbovePiHead(piQues, 0.56, 0.24);
+  } else if (realT < 15.95) {
+    // Pi turns back left and strolls calmly right in front of the closed wooden door handle
+    const u = walkEase((realT - 13.70) / 2.25);
+    const px = lerp(-1.15, -3.28, u);
+    const pz = lerp(0.45, 0.20, smooth(clamp((realT - 14.3) / 1.6)));
+    pi.setPosition(px, 0, pz);
+    pi.setFacing(-Math.PI * 0.58);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('happy', realT);
+  } else if (realT < 16.90) {
+    // Pi stands cleanly in front of the closed door, grabs the brass doorknob & swings it wide open!
+    pi.setPosition(-3.28, 0, 0.20);
+    pi.setFacing(-Math.PI * 0.72);
+    pi.setAction('idle', realT, dt);
+    pi.updateEyes('happy', realT, -0.15, 0.08);
+    if (realT < 16.45) solveFingertipIK(pi.rig.rightArm, knobTargetW, -0.25, -0.82, 0.42);
+  } else if (realT < 17.45) {
+    // Step cleanly to exact center of the wide-open doorway before crossing threshold!
+    const u = walkEase((realT - 16.90) / 0.55);
+    pi.setPosition(lerp(-3.28, DOOR_X, u), 0, 0.20);
+    pi.setFacing(-Math.PI * 0.85);
+    pi.setAction('walk', realT, dt, { speed: 0.62, stride: 0.70 });
+    pi.updateEyes('happy', realT);
+  } else if (realT < 18.70) {
+    // Walk straight through the EXACT CENTER (DOOR_X = -3.75) of the wide-open doorway!
+    const u = walkEase((realT - 17.45) / 1.25);
+    pi.setPosition(DOOR_X, 0, lerp(0.20, -1.42, u));
+    pi.setFacing(Math.PI);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('happy', realT);
+  } else if (realT < 19.65) {
+    // Once safely outside (z = -1.42), turn RIGHT (+X) away from the open wooden door behind the wall!
+    const u = walkEase((realT - 18.70) / 0.95);
+    pi.setPosition(lerp(DOOR_X, -1.95, u), 0, -1.42);
+    pi.setFacing(Math.PI * 0.5);
+    pi.setAction('walk', realT, dt, STROLL);
+  } else if (realT < 24.05) {
+    // Pi is outside behind the solid right wall (1.23m past jamb, zero overlap with wooden door!)
+    pi.setPosition(-1.95, 0, -1.42);
+    pi.setFacing(-Math.PI * 0.5);
+    pi.setAction('idle', realT, dt);
+  } else if (realT < 24.95) {
+    // Walk straight back FROM the right (-1.95 -> DOOR_X) into the center of the open sunlit doorway.
+    const u = walkEase((realT - 24.05) / 0.90);
+    pi.setPosition(lerp(-1.95, DOOR_X, u), 0, -1.42);
+    pi.setFacing(-Math.PI * 0.5);
+    pi.setAction('walk', realT, dt, { speed: 0.66, stride: 0.76 });
+    pi.updateEyes('happy', realT);
+  } else if (realT < 26.25) {
+    // Walk straight IN through the EXACT CENTER of the wide-open doorway until fully inside (z = +0.35)!
+    const u = walkEase((realT - 24.95) / 1.30);
+    pi.setPosition(DOOR_X, 0, lerp(-1.42, 0.35, u));
+    pi.setFacing(0.08);
+    pi.setAction('walk', realT, dt, { speed: 0.62, stride: 0.76 });
+    pi.updateEyes('happy', realT, 0.25, 0.04);
+  } else if (realT < 28.25) {
+    // Door swings smoothly shut ONLY AFTER Pi has cleared the doorway — stroll calmly to the board!
+    const px = lerp(DOOR_X, -0.55, walkEase((realT - 26.25) / 2.00));
+    pi.setPosition(px, 0, 0.35);
+    pi.setFacing(Math.PI * 0.44);
+    pi.setAction('walk', realT, dt, { speed: 0.62, stride: 0.76 });
+    pi.updateEyes('happy', realT, 0.30, 0.08);
+  } else if (realT < 29.85) {
+    // Pi checks the frozen drawn stickman again with '?' then shrugs/smiles!
+    pi.setPosition(-0.55, 0, 0.35);
+    pi.setFacing(Math.PI * 0.42);
+    pi.setAction('idle', realT, dt);
+    pi.updateEyes('thinking', realT, 0.36, 0.02);
+    placeAbovePiHead(piQues, 0.58, 0.24);
+  } else if (realT < 32.35) {
+    // Pi walks calmly back in front of the closed wooden door handle
+    const px = lerp(-0.55, -3.28, walkEase((realT - 29.85) / 2.50));
+    pi.setPosition(px, 0, lerp(0.35, 0.20, smooth((realT - 30.8) / 1.55)));
+    pi.setFacing(-Math.PI * 0.5);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('smug', realT);
+  } else if (realT < 33.20) {
+    // Open the door wide FIRST before crossing!
+    pi.setPosition(-3.28, 0, 0.20);
+    pi.setFacing(-Math.PI * 0.72);
+    pi.setAction('idle', realT, dt);
+    pi.updateEyes('smug', realT);
+    if (realT < 32.85) solveFingertipIK(pi.rig.rightArm, knobTargetW, -0.25, -0.82, 0.42);
+  } else if (realT < 33.70) {
+    const u = walkEase((realT - 33.20) / 0.50);
+    pi.setPosition(lerp(-3.28, DOOR_X, u), 0, 0.20);
+    pi.setFacing(-Math.PI * 0.85);
+    pi.setAction('walk', realT, dt, { speed: 0.62, stride: 0.70 });
+  } else if (realT < 35.00) {
+    // Walk straight out through the exact center of the wide-open doorway!
+    const u = walkEase((realT - 33.70) / 1.30);
+    pi.setPosition(DOOR_X, 0, lerp(0.20, -1.42, u));
+    pi.setFacing(Math.PI);
+    pi.setAction('walk', realT, dt, STROLL);
+    pi.updateEyes('smug', realT);
+  } else if (realT < 35.95) {
+    // Turn RIGHT (+X) away from the solid wooden door panel once safely outside!
+    const u = walkEase((realT - 35.00) / 0.95);
+    pi.setPosition(lerp(DOOR_X, -1.95, u), 0, -1.42);
+    pi.setFacing(Math.PI * 0.5);
+    pi.setAction('walk', realT, dt, STROLL);
+  } else {
+    pi.setPosition(-1.95, 0, -1.42);
+    pi.setAction('idle', realT, dt);
+  }
+
+  setCamera(realT);
+  renderer.render(scene, camera);
+
+  if (realT >= DURATION) {
+    if (!done) { done = true; window.Studio?.nextScene(); }
+    return;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>

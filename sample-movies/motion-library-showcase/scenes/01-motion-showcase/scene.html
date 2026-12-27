@@ -1,0 +1,66 @@
+<script>window.__sceneReady = false;</script>
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; overflow: hidden; background: #141210; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { createCellfieStage } from '/engines/cartoon_studio/cellfieDirector.js?v=6';
+
+const DURATION = 16;
+
+const stage = createCellfieStage(document.getElementById('c'), {
+  duration: DURATION,
+  paper: 'classic',
+  showLabels: true,
+  watermark: 'made by @xtrapath',
+  actors: {
+    hero: {
+      theme: 'heroGold', startX: 0.42, facing: 1, action: 'idle', layer: 2,
+    },
+    partner: {
+      theme: 'goonSlate', startX: 0.56, facing: -1, action: 'readyBounce', scale: 0.96, showAt: 7.4, layer: 1,
+    },
+  },
+  beats: [
+    // Subtle acting & micro-actions (on 2s for crisp hand-drawn feel)
+    { at: 0.0, actor: 'hero', action: 'idle', label: 'idle + breathe (twos)' },
+    { at: 1.1, actor: 'hero', action: 'chinScratch', label: 'chinScratch + headTilt (twos)' },
+    { at: 2.6, actor: 'hero', action: 'pointAt', label: 'pointAt + IK hand (twos)' },
+    { at: 3.9, actor: 'hero', action: 'readyBounce', micro: ['readyBounce', 'headNod'], label: 'readyBounce + headNod' },
+    { at: 5.1, actor: 'hero', action: 'taunt', label: 'taunt + headShake (twos)' },
+
+    // Fast locomotion with lean & speed lines
+    { at: 6.1, dur: 0.65, actor: 'hero', action: 'dash', speed: 0.95, toX: 0.54, ease: 'expo', label: 'dash + forwardLean + speedLines', sfx: 'whoosh' },
+    { at: 6.85, dur: 0.55, actor: 'hero', action: 'backDash', toX: 0.40, ease: 'expo', label: 'backDash + backLean', sfx: 'whoosh' },
+
+    // Strike timing & exact contact (on 1s with hitstop)
+    { at: 7.4, actor: 'hero', action: 'guard', label: 'guard vs readyBounce' },
+    {
+      at: 8.6, type: 'hit', actor: 'hero', target: 'partner',
+      move: 'lungePunch', speed: 1.0, toX: 0.495,
+      hitstop: 0.1, shake: 12, zoom: 0.06,
+      fxColor: '#f59e0b', text: 'SMASH!', textColor: '#f59e0b',
+      label: 'lungePunch (ones + hitstop 0.10s)', sfx: 'boom',
+    },
+    { at: 8.72, dur: 0.28, actor: 'partner', action: 'recoil', toX: 0.585, ease: 'expo' },
+    {
+      at: 10.1, type: 'hit', actor: 'hero', target: 'partner',
+      move: 'sideKick', speed: 1.0, toX: 0.495,
+      hitstop: 0.13, shake: 16, zoom: 0.085,
+      fxColor: '#dc2626', text: 'DHISHUM!', textColor: '#dc2626',
+      launch: { vx: 780, vy: -460, g: 880, bounce: 0.44, spin: -8.2 },
+      label: 'sideKick (ones + hitstop 0.13s)', sfx: 'kick',
+    },
+
+    // Expressive reaction, celebration & wave
+    { at: 11.4, actor: 'hero', action: 'surprised', toX: 0.46, dur: 0.2, label: 'surprised + tremble + hopStart', sfx: 'pop' },
+    { at: 12.8, actor: 'hero', action: 'celebrate', label: 'celebrate + fistPump + victoryBounce' },
+    { at: 14.4, actor: 'hero', action: 'wave', label: 'wave + breathe (IK hand)' },
+  ],
+});
+
+stage.play();
+</script>
+

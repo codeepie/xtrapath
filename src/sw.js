@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xtraanim-v180'; // Increment version to force update
+const CACHE_NAME = 'xtraanim-v183'; // Increment version to force update
 const urlsToCache = [
   '/', // Root path serves index.html
   '/views/explore.html',
@@ -10,6 +10,9 @@ const urlsToCache = [
   '/views/xtraTools.html',
   '/views/xtraAnim.html',
   '/views/perfectStickman.html',
+  '/views/movieStudio.html',
+  '/views/xtragraph.html',
+  '/xtragraph/',
   '/views/xtraBook.html',
   '/views/xtraCourse.html',
   '/views/xtraArticle.html',

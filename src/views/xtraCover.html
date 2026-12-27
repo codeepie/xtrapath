@@ -1236,8 +1236,22 @@
                                 <i class="ri-layout-masonry-line" style="color: #3b82f6;"></i>
                             </div>
                             <div class="template-chips-grid">
+                                <!-- 0. XtraPath Editorial -->
+                                <div class="template-chip active" data-template="xtrapath" onclick="applyCoverTemplate('xtrapath')">
+                                    <div class="chip-cover-preview" style="background: #0b192c; border-color: rgba(45, 212, 191, 0.45);">
+                                        <div class="mini-badge" style="background: rgba(45, 212, 191, 0.25); border-color: #2dd4bf;"></div>
+                                        <div class="mini-title-line" style="background: #f8fafc;"></div>
+                                        <div class="mini-sub-line" style="background: #2dd4bf;"></div>
+                                        <div class="mini-hero-circle" style="background: rgba(251, 191, 36, 0.15); border: 1px dashed #2dd4bf;"></div>
+                                    </div>
+                                    <div class="chip-info">
+                                        <span class="chip-name">XtraPath Editorial</span>
+                                        <span class="chip-subtitle">Ink Navy & Teal</span>
+                                    </div>
+                                </div>
+
                                 <!-- 1. Kodeco Tech -->
-                                <div class="template-chip active" data-template="kodeco" onclick="applyCoverTemplate('kodeco')">
+                                <div class="template-chip" data-template="kodeco" onclick="applyCoverTemplate('kodeco')">
                                     <div class="chip-cover-preview" style="background: #0c1017; border-color: rgba(59, 130, 246, 0.35);">
                                         <div class="mini-badge" style="background: rgba(59, 130, 246, 0.25); border-color: #3b82f6;"></div>
                                         <div class="mini-title-line" style="background: #ffffff;"></div>
@@ -1312,7 +1326,7 @@
 
                             <div class="control-row">
                                 <label class="control-label" for="kdpPageCount">Page Count</label>
-                                <input type="number" id="kdpPageCount" class="input-dark" value="150" min="24" max="828" style="width: 100px;">
+                                <input type="number" id="kdpPageCount" class="input-dark" value="136" min="24" max="828" style="width: 100px;">
                             </div>
 
                             <div class="control-row">
@@ -1435,27 +1449,26 @@
                             
                             <div>
                                 <label class="control-label" style="font-size: 0.74rem;">Book Title</label>
-                                <input type="text" id="frontTitleInput" class="input-dark" value="CALCULUS & DYNAMICS" style="font-weight: 700;">
+                                <input type="text" id="frontTitleInput" class="input-dark" value="Tracing the Dot" style="font-weight: 700;">
                             </div>
 
                             <div style="margin-top: 6px;">
                                 <label class="control-label" style="font-size: 0.74rem;">Subtitle / Tagline</label>
                                 <input type="text" id="frontSubtitleInput" class="input-dark"
-                                    value="Visual Foundations of Modern Mathematics">
+                                    value="Points and Straight Lines • Visual Intuition & Proofs">
                             </div>
 
                             <div style="margin-top: 6px;">
                                 <label class="control-label" style="font-size: 0.74rem;">Author Name</label>
-                                <input type="text" id="frontAuthorInput" class="input-dark" value="DR. YOGENDRA SINGH">
+                                <input type="text" id="frontAuthorInput" class="input-dark" value="YOGENDRA SINGH">
                             </div>
 
                             <div class="control-row" style="margin-top: 6px;">
                                 <label class="control-label">Font Family</label>
                                 <select id="fontFamilySelect" class="input-dark" style="width: 160px;">
-                                    <option value="Comic Sans MS" selected>Comic Sans MS (Bold)</option>
+                                    <option value="Playfair Display" selected>Playfair Display (Editorial)</option>
                                     <option value="Outfit">Outfit (Modern Technical)</option>
                                     <option value="Cinzel">Cinzel (Classic Serif)</option>
-                                    <option value="Playfair Display">Playfair Display (Editorial)</option>
                                     <option value="Montserrat">Montserrat (Bold Header)</option>
                                     <option value="Inter">Inter (Clean Minimal)</option>
                                 </select>
@@ -1476,12 +1489,12 @@
                             <div>
                                 <label class="control-label" style="font-size: 0.74rem;">Headline</label>
                                 <input type="text" id="backHeadlineInput" class="input-dark"
-                                    value="Unlock the Beauty of Mathematics">
+                                    value="See the Geometry Behind Every Equation">
                             </div>
                             <div style="margin-top: 6px;">
                                 <label class="control-label" style="font-size: 0.74rem;">Synopsis / Blurb</label>
                                 <textarea id="backBlurbInput" class="input-dark"
-                                    rows="4" style="line-height: 1.45;">An intuitive, visually striking journey through mathematical physics and interactive calculus. Crafted for thinkers, engineers, and creators who learn best through geometric intuition.</textarea>
+                                    rows="4" style="line-height: 1.45;">Tracing the Dot: Points and Straight Lines builds coordinate geometry from visual intuition first. Master Cartesian and polar grids, all six line forms, triangle centers, the Euler line, loci, and coordinate frames with complete solutions.</textarea>
                             </div>
                             <div class="control-row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--kd-border-subtle);">
                                 <label class="control-label" for="showBarcodeToggle" style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
@@ -1499,7 +1512,7 @@
                             <div>
                                 <label class="control-label" style="font-size: 0.74rem;">Spine Text</label>
                                 <input type="text" id="spineTitleInput" class="input-dark"
-                                    value="CALCULUS & DYNAMICS — YOGENDRA SINGH">
+                                    value="TRACING THE DOT: POINTS & STRAIGHT LINES — YOGENDRA SINGH">
                             </div>
                         </div>
                     </div>
