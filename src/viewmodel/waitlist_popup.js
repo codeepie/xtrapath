@@ -13,6 +13,10 @@
             title: 'Cloud Manim Rendering is in Early Access',
             desc: 'Server-side 1080p Manim rendering opens at 100 signups. You can still render locally for free.',
         },
+        mp4: {
+            title: 'Cloud MP4 Export is in Early Access',
+            desc: 'Server-side 1080p MP4 rendering opens at 100 signups. You can still export locally for free with the Local Agent.',
+        },
         ai: {
             title: 'Hosted AI is in Early Access',
             desc: 'Built-in AI drafting opens at 100 signups so we can cover API compute costs sustainably.',
