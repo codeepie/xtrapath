@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -388,40 +389,78 @@
         }
 
         .check-pill {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            height: 36px;
-            padding: 0 8px;
-            border-radius: 8px;
-            background: var(--elevated);
-            border: 1px solid var(--border);
+            gap: 7px;
+            height: 38px;
+            padding: 0 10px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.07);
             font-size: 0.8rem;
             font-weight: 500;
-            color: var(--muted);
+            color: var(--faint);
             cursor: pointer;
             user-select: none;
-            transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+            transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
         }
 
         .check-pill:hover {
-            border-color: rgba(255, 255, 255, 0.14);
-            color: #e5e7eb;
+            border-color: rgba(255, 255, 255, 0.16);
+            color: #d1d5db;
         }
 
-        .check-pill:has(input:checked) {
-            background: var(--active);
-            border-color: var(--border-strong);
-            color: var(--text);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        .check-pill:active {
+            transform: scale(0.97);
         }
 
         .check-pill input {
-            accent-color: #f3f4f6;
-            width: 13px;
-            height: 13px;
-            margin: 0;
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+
+        .check-box {
+            width: 15px;
+            height: 15px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.02);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .check-box svg {
+            width: 10px;
+            height: 10px;
+            color: #090a0d;
+            opacity: 0;
+            transform: scale(0.6);
+            transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .check-pill:has(input:checked) {
+            background: rgba(255, 255, 255, 0.09);
+            border-color: rgba(255, 255, 255, 0.38);
+            color: #ffffff;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
+        .check-pill:has(input:checked) .check-box {
+            background: #f3f4f6;
+            border-color: #f3f4f6;
+        }
+
+        .check-pill:has(input:checked) .check-box svg {
+            opacity: 1;
+            transform: scale(1);
         }
 
         .plan-row {
@@ -432,24 +471,44 @@
         }
 
         .plan-option {
-            padding: 11px 12px;
+            position: relative;
+            padding: 11px 32px 11px 12px;
             border-radius: 9px;
-            border: 1px solid var(--border);
-            background: var(--elevated);
-            color: var(--muted);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--faint);
             font-size: 0.74rem;
             text-align: left;
             cursor: pointer;
-            transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+            opacity: 0.78;
+            transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, transform 0.1s ease;
         }
 
         .plan-option:hover {
-            border-color: rgba(255, 255, 255, 0.14);
+            opacity: 1;
+            border-color: rgba(255, 255, 255, 0.16);
+        }
+
+        .plan-option:active {
+            transform: scale(0.985);
+        }
+
+        .plan-option::after {
+            content: "";
+            position: absolute;
+            top: 12px;
+            right: 11px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            background: transparent;
+            transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
         }
 
         .plan-option strong {
             display: block;
-            color: var(--text);
+            color: #d1d5db;
             font-size: 0.83rem;
             font-weight: 600;
             margin-bottom: 2px;
@@ -457,10 +516,21 @@
         }
 
         .plan-option.active {
-            border-color: var(--border-strong);
-            background: var(--active);
+            opacity: 1;
+            border-color: rgba(255, 255, 255, 0.42);
+            background: rgba(255, 255, 255, 0.09);
             color: #d1d5db;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
+        .plan-option.active strong {
+            color: #ffffff;
+        }
+
+        .plan-option.active::after {
+            border-color: #f3f4f6;
+            background: #f3f4f6;
+            box-shadow: inset 0 0 0 3px #191b22;
         }
 
         input[type="email"] {
@@ -770,9 +840,21 @@
                 <form id="waitlistForm">
                     <span class="field-label">Features</span>
                     <div class="checks">
-                        <label class="check-pill"><input type="checkbox" name="features" value="manim" checked> Manim</label>
-                        <label class="check-pill"><input type="checkbox" name="features" value="latex" checked> LaTeX</label>
-                        <label class="check-pill"><input type="checkbox" name="features" value="ai" checked> AI</label>
+                        <label class="check-pill">
+                            <input type="checkbox" name="features" value="manim" checked>
+                            <span class="check-box" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.2 6.6 11.3 12.5 5"/></svg></span>
+                            <span>Manim</span>
+                        </label>
+                        <label class="check-pill">
+                            <input type="checkbox" name="features" value="latex" checked>
+                            <span class="check-box" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.2 6.6 11.3 12.5 5"/></svg></span>
+                            <span>LaTeX</span>
+                        </label>
+                        <label class="check-pill">
+                            <input type="checkbox" name="features" value="ai" checked>
+                            <span class="check-box" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.2 6.6 11.3 12.5 5"/></svg></span>
+                            <span>AI</span>
+                        </label>
                     </div>
 
                     <span class="field-label">Plan interest</span>
