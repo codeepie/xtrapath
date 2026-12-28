@@ -1,12 +1,33 @@
 (function () {
     'use strict';
 
-    function getSupabaseClient() {
-        return window.supabaseClient || window.supabase || null;
+    let _clientInitPromise = null;
+
+    async function ensureSupabaseClient() {
+        if (window.supabaseClient && window.supabaseClient.auth && typeof window.supabaseClient.from === 'function') {
+            return window.supabaseClient;
+        }
+        if (_clientInitPromise) return _clientInitPromise;
+        _clientInitPromise = (async () => {
+            try {
+                const resp = await fetch('/api/config');
+                if (!resp.ok) return null;
+                const config = await resp.json();
+                const sdk = window.supabase || (typeof supabase !== 'undefined' ? supabase : null);
+                if (config && config.supabase_url && config.supabase_anon_key && sdk && typeof sdk.createClient === 'function') {
+                    window.supabaseClient = sdk.createClient(config.supabase_url, config.supabase_anon_key);
+                    return window.supabaseClient;
+                }
+            } catch (err) {
+                console.warn('[MoviePublish] Failed to initialize Supabase client:', err);
+            }
+            return null;
+        })();
+        return _clientInitPromise;
     }
 
     async function getAccessToken() {
-        const client = getSupabaseClient();
+        const client = await ensureSupabaseClient();
         if (client?.auth?.getSession) {
             const { data } = await client.auth.getSession();
             return data?.session?.access_token || '';
@@ -87,7 +108,7 @@
     }
 
     async function publishMovieProject() {
-        const client = getSupabaseClient();
+        const client = await ensureSupabaseClient();
         if (!client || !client.auth) {
             alert('Database client is not ready yet. Please refresh and sign in.');
             return;
@@ -208,7 +229,7 @@
         const postId = params.get('id') || params.get('remix');
         if (!postId) return;
 
-        const client = getSupabaseClient();
+        const client = await ensureSupabaseClient();
         if (!client) return;
 
         try {
@@ -271,3 +292,4 @@
         setTimeout(loadMovieRemixFromUrl, 350);
     }
 })();
+
