@@ -4984,6 +4984,29 @@ class CustomStaticFiles(StaticFiles):
                     return FileResponse(os.path.join(SRC_DIR, "views", "404.html"), status_code=404)
             raise
 
+@app.post("/api/media/upload")
+async def upload_media_to_r2(file: UploadFile = File(...), folder: str = "media"):
+    try:
+        from src.backend.r2_storage import is_r2_configured, upload_bytes_to_r2
+    except ImportError:
+        from r2_storage import is_r2_configured, upload_bytes_to_r2
+
+    if not is_r2_configured():
+        return JSONResponse(status_code=503, content={"detail": "R2 storage is not configured"})
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+
+    result = upload_bytes_to_r2(
+        data=data,
+        filename=file.filename or "upload.bin",
+        content_type=file.content_type or "application/octet-stream",
+        folder=folder,
+    )
+    return {"status": "ok", **result}
+
+
 @app.exception_handler(404)
 async def custom_404_handler(request: Request, exc):
     if request.url.path.startswith("/api/"):

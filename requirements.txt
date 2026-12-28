@@ -9,3 +9,4 @@ httpx
 python-dotenv
 resvg_py
 Pillow
+boto3

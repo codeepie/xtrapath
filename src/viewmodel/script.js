@@ -6261,15 +6261,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                         try {
                             const { data: dbItems, error: dbErr } = await client
                                 .from('posts')
-                                .select('id,created_at,user_id,title,description,video_url,media_type,format,username,avatar_url,source')
+                                .select('id,created_at,user_id,title,description,video_url,media_type,format,username,avatar_url')
                                 .in('id', missingUnlocked);
                             if (!dbErr && dbItems) {
                                 dbItems.forEach(p => {
-                                    let src = p.source;
-                                    if (typeof src === 'string') {
-                                        try { src = JSON.parse(src); } catch (_) { src = {}; }
-                                    }
-                                    itemMap.set(String(p.id), { ...p, source: src || {} });
+                                    itemMap.set(String(p.id), { ...p, source: {} });
                                 });
                             }
                         } catch (err) {
@@ -6383,15 +6379,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                         try {
                             const { data: fetchedMissing, error: fetchErr } = await client
                                 .from('posts')
-                                .select('id,created_at,user_id,title,description,video_url,media_type,format,original_id,username,avatar_url,source')
+                                .select('id,created_at,user_id,title,description,video_url,media_type,format,original_id,username,avatar_url')
                                 .in('id', missingIds);
                             if (!fetchErr && fetchedMissing) {
                                 fetchedMissing.forEach(p => {
-                                    let src = p.source;
-                                    if (typeof src === 'string') {
-                                        try { src = JSON.parse(src); } catch (_) { src = {}; }
-                                    }
-                                    postMap[String(p.id)] = { ...p, source: src || {} };
+                                    postMap[String(p.id)] = { ...p, source: {} };
                                 });
                             }
                         } catch (err) {
