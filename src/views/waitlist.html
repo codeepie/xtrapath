@@ -680,6 +680,294 @@
             color: var(--faint);
         }
 
+        /* Product preview carousel */
+        .preview-section {
+            padding: 6px 0 44px;
+        }
+
+        .preview-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .preview-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .preview-tab {
+            height: 29px;
+            padding: 0 12px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--faint);
+            font-size: 0.78rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .preview-tab:hover {
+            color: var(--text);
+        }
+
+        .preview-tab.active {
+            background: var(--active);
+            color: var(--text);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .carousel-shell {
+            position: relative;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: linear-gradient(180deg, rgba(22, 23, 30, 0.85) 0%, rgba(12, 13, 17, 0.95) 100%);
+            box-shadow: 0 24px 56px -24px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .carousel-track {
+            display: flex;
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        .carousel-slide {
+            min-width: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            gap: 28px;
+            align-items: center;
+            padding: 26px 28px;
+        }
+
+        .slide-stage {
+            height: 230px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #0a0b0e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .slide-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .slide-copy h3 {
+            margin: 0 0 8px;
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+            color: var(--text);
+        }
+
+        .slide-copy p {
+            margin: 0 0 16px;
+            font-size: 0.86rem;
+            line-height: 1.58;
+            color: var(--muted);
+        }
+
+        .slide-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text);
+            text-decoration: none;
+            padding: 7px 12px;
+            border-radius: 7px;
+            border: 1px solid var(--border-strong);
+            background: rgba(255, 255, 255, 0.04);
+            transition: background 0.14s ease;
+        }
+
+        .slide-link:hover {
+            background: rgba(255, 255, 255, 0.09);
+        }
+
+        /* Slide 1: Book mockup */
+        .mini-book {
+            width: 158px;
+            height: 196px;
+            background: #faf7f0;
+            color: #1b2d42;
+            border-radius: 3px;
+            padding: 16px 14px 12px;
+            box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55);
+            display: flex;
+            flex-direction: column;
+            font-family: Georgia, "Times New Roman", serif;
+        }
+
+        .mini-book-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 6px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #607386;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #d8e2dc;
+            margin-bottom: 10px;
+        }
+
+        .mini-book-title {
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+
+        .mini-book-eq {
+            font-size: 8.5px;
+            background: #f0f5f2;
+            border-left: 2px solid #1b8079;
+            padding: 5px 6px;
+            margin-bottom: 8px;
+            color: #14605e;
+        }
+
+        .mini-book-folio {
+            margin-top: auto;
+            text-align: center;
+            font-size: 7px;
+            color: #607386;
+        }
+
+        /* Slide 4: Movie timeline mockup */
+        .mini-movie {
+            width: 88%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mini-screen {
+            height: 122px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: radial-gradient(circle at 30% 35%, rgba(148, 163, 184, 0.18), transparent 65%), #11131a;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mini-tracks {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .mini-track {
+            height: 16px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.04);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mini-clip {
+            position: absolute;
+            top: 2px;
+            bottom: 2px;
+            border-radius: 3px;
+            font-size: 8px;
+            font-weight: 600;
+            color: #0b0c10;
+            display: flex;
+            align-items: center;
+            padding-left: 6px;
+        }
+
+        .carousel-controls {
+            position: absolute;
+            right: 16px;
+            bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .car-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .car-btn:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .car-dots {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-right: 4px;
+        }
+
+        .car-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.22);
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            transition: width 0.2s ease, background 0.2s ease;
+        }
+
+        .car-dot.active {
+            width: 16px;
+            background: var(--text);
+        }
+
+        @media (max-width: 860px) {
+            .carousel-slide {
+                grid-template-columns: 1fr;
+                gap: 18px;
+                padding: 18px 18px 46px;
+            }
+
+            .slide-stage {
+                height: 200px;
+            }
+        }
+
         .footer a {
             color: var(--faint);
             text-decoration: none;
@@ -893,6 +1181,145 @@
             </aside>
         </main>
 
+        <section class="preview-section" aria-label="What you can build">
+            <div class="preview-head">
+                <p class="meta-label" style="margin: 0;">Preview what you get</p>
+                <div class="preview-tabs" role="tablist" aria-label="Preview categories">
+                    <button type="button" class="preview-tab active" data-slide="0" role="tab" aria-selected="true">Book</button>
+                    <button type="button" class="preview-tab" data-slide="1" role="tab" aria-selected="false">Animation</button>
+                    <button type="button" class="preview-tab" data-slide="2" role="tab" aria-selected="false">Character</button>
+                    <button type="button" class="preview-tab" data-slide="3" role="tab" aria-selected="false">Movie</button>
+                </div>
+            </div>
+
+            <div class="carousel-shell" id="previewCarousel">
+                <div class="carousel-track" id="carouselTrack">
+                    <!-- 1. Book -->
+                    <article class="carousel-slide">
+                        <div class="slide-stage">
+                            <div class="mini-book">
+                                <div class="mini-book-head"><span>XtraBook</span><span>Ch. 01</span></div>
+                                <div class="mini-book-title">The Distance Formula</div>
+                                <div class="mini-book-eq">d = &radic;((x&#x2082;&minus;x&#x2081;)&sup2; + (y&#x2082;&minus;y&#x2081;)&sup2;)</div>
+                                <svg width="100%" height="58" viewBox="0 0 120 56" fill="none">
+                                    <path d="M12 48h96M18 52V6" stroke="#b8c7c0" stroke-width="1"/>
+                                    <path d="M26 42 L92 14" stroke="#1b8079" stroke-width="2"/>
+                                    <path d="M26 42 H92 V14" stroke="#2a6cae" stroke-width="1" stroke-dasharray="3 2"/>
+                                    <circle cx="26" cy="42" r="2.6" fill="#1b2d42"/>
+                                    <circle cx="92" cy="14" r="2.6" fill="#d6483e"/>
+                                </svg>
+                                <div class="mini-book-folio">&mdash; 1 &mdash;</div>
+                            </div>
+                        </div>
+                        <div class="slide-copy">
+                            <span class="slide-badge">XtraBook &middot; Cloud LaTeX</span>
+                            <h3>Print-ready KDP books &amp; worksheets</h3>
+                            <p>Author math textbooks, worked examples, TikZ diagrams, and exam answer keys. Cloud LaTeX compiles clean PDFs from any device.</p>
+                            <a class="slide-link" href="/views/xtraBook.html">Open XtraBook &rarr;</a>
+                        </div>
+                    </article>
+
+                    <!-- 2. Animation -->
+                    <article class="carousel-slide">
+                        <div class="slide-stage">
+                            <svg width="88%" height="170" viewBox="0 0 320 150" fill="none">
+                                <g stroke="rgba(255,255,255,0.06)" stroke-width="1">
+                                    <path d="M0 30h320M0 60h320M0 90h320M0 120h320M40 0v150M80 0v150M120 0v150M160 0v150M200 0v150M240 0v150M280 0v150"/>
+                                </g>
+                                <path d="M16 75h288M160 12v126" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+                                <path d="M16 75 C56 18, 96 18, 160 75 S264 132, 304 75" stroke="#eceef2" stroke-width="2.5" stroke-linecap="round"/>
+                                <path d="M16 112 C68 62, 114 34, 160 75 S252 92, 304 38" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.8"/>
+                                <circle cx="110" cy="40" r="4" fill="#22c55e"/>
+                                <circle cx="210" cy="110" r="4" fill="#eceef2"/>
+                                <rect x="12" y="10" width="76" height="20" rx="5" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.14)"/>
+                                <text x="50" y="23" text-anchor="middle" fill="#e5e7eb" font-size="9" font-family="Inter,sans-serif">1080p · 60fps</text>
+                            </svg>
+                        </div>
+                        <div class="slide-copy">
+                            <span class="slide-badge">Manim &amp; Math Visuals</span>
+                            <h3>Crisp vector math animations</h3>
+                            <p>Turn equations, graphs, and proofs into smooth 1080p explanation videos ready for YouTube, Reels, and classroom lessons.</p>
+                            <a class="slide-link" href="/xtragraph/">Try XtraGraph &rarr;</a>
+                        </div>
+                    </article>
+
+                    <!-- 3. Character -->
+                    <article class="carousel-slide">
+                        <div class="slide-stage">
+                            <svg width="88%" height="175" viewBox="0 0 320 155" fill="none">
+                                <path d="M24 134h272" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+                                <g transform="translate(88, 22)" stroke="#eceef2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="28" cy="18" r="14" fill="#0a0b0e"/>
+                                    <path d="M28 32v40M28 42L6 58M28 42l24-12M28 72L10 108M28 72l22 36"/>
+                                    <circle cx="28" cy="32" r="2.8" fill="#22c55e" stroke="none"/>
+                                    <circle cx="28" cy="72" r="2.8" fill="#22c55e" stroke="none"/>
+                                    <circle cx="52" cy="30" r="2.8" fill="#60a5fa" stroke="none"/>
+                                </g>
+                                <g transform="translate(178, 22)" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3">
+                                    <circle cx="28" cy="18" r="14" fill="#0a0b0e"/>
+                                    <path d="M28 32v40M28 42L8 30M28 42l22 14M28 72L14 108M28 72l24 30"/>
+                                </g>
+                                <path d="M148 70h26" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="3 3"/>
+                                <rect x="14" y="10" width="94" height="20" rx="5" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.14)"/>
+                                <text x="61" y="23" text-anchor="middle" fill="#e5e7eb" font-size="9" font-family="Inter,sans-serif">Rigged Action Clips</text>
+                            </svg>
+                        </div>
+                        <div class="slide-copy">
+                            <span class="slide-badge">Character &amp; Motion Bank</span>
+                            <h3>Reusable stickman &amp; character rigs</h3>
+                            <p>Drop ready-made walk cycles, classroom gestures, and action clips directly into your scenes without animating frame by frame.</p>
+                            <a class="slide-link" href="/views/movieStudio.html">Open Movie Studio &rarr;</a>
+                        </div>
+                    </article>
+
+                    <!-- 4. Movie -->
+                    <article class="carousel-slide">
+                        <div class="slide-stage">
+                            <div class="mini-movie">
+                                <div class="mini-screen">
+                                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.5">
+                                        <circle cx="12" cy="12" r="10"/><path d="m10 8.5 6 3.5-6 3.5v-7Z" fill="rgba(255,255,255,0.75)" stroke="none"/>
+                                    </svg>
+                                    <span style="position:absolute;top:8px;left:10px;font-size:8px;color:#9ca3af;letter-spacing:0.06em;">SCENE 01 &middot; 16:9</span>
+                                    <span style="position:absolute;top:8px;right:10px;font-size:8px;color:#22c55e;">&#9679; READY</span>
+                                </div>
+                                <div class="mini-tracks">
+                                    <div class="mini-track">
+                                        <div class="mini-clip" style="left:2%;width:44%;background:#e5e7eb;">Scene 01</div>
+                                        <div class="mini-clip" style="left:48%;width:38%;background:#9ca3af;">Scene 02</div>
+                                    </div>
+                                    <div class="mini-track">
+                                        <div class="mini-clip" style="left:6%;width:68%;background:#60a5fa;">Voiceover &amp; SFX</div>
+                                    </div>
+                                    <div class="mini-track">
+                                        <div class="mini-clip" style="left:2%;width:28%;background:#34d399;">Cam Cut</div>
+                                        <div class="mini-clip" style="left:36%;width:48%;background:#a78bfa;">Motion Path</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="slide-copy">
+                            <span class="slide-badge">Movie Studio &middot; Multi-Scene</span>
+                            <h3>Sequence full stories into MP4</h3>
+                            <p>Combine scenes, camera cuts, sound, and voiceover on one timeline, then export a complete MP4 ready to publish.</p>
+                            <a class="slide-link" href="/views/movieStudio.html">Launch Studio &rarr;</a>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="carousel-controls">
+                    <div class="car-dots" id="carDots">
+                        <button type="button" class="car-dot active" data-slide="0" aria-label="Book slide"></button>
+                        <button type="button" class="car-dot" data-slide="1" aria-label="Animation slide"></button>
+                        <button type="button" class="car-dot" data-slide="2" aria-label="Character slide"></button>
+                        <button type="button" class="car-dot" data-slide="3" aria-label="Movie slide"></button>
+                    </div>
+                    <button type="button" class="car-btn" id="carPrev" aria-label="Previous slide">&lsaquo;</button>
+                    <button type="button" class="car-btn" id="carNext" aria-label="Next slide">&rsaquo;</button>
+                </div>
+            </div>
+        </section>
+
         <footer class="footer">
             <span>&copy; 2026 XtraPath</span>
             <div>
@@ -989,6 +1416,46 @@
                 btn.textContent = 'Copy unavailable';
             }
         });
+
+        // Interactive product preview carousel
+        (function initCarousel() {
+            const track = document.getElementById('carouselTrack');
+            const tabs = [...document.querySelectorAll('.preview-tab')];
+            const dots = [...document.querySelectorAll('.car-dot')];
+            const shell = document.getElementById('previewCarousel');
+            if (!track || !tabs.length) return;
+
+            let idx = 0;
+            const total = tabs.length;
+            let timer = null;
+
+            function go(next) {
+                idx = (next + total) % total;
+                track.style.transform = `translateX(-${idx * 100}%)`;
+                tabs.forEach((t, i) => {
+                    t.classList.toggle('active', i === idx);
+                    t.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+                });
+                dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+            }
+
+            function startAuto() {
+                stopAuto();
+                timer = setInterval(() => go(idx + 1), 4500);
+            }
+
+            function stopAuto() {
+                if (timer) { clearInterval(timer); timer = null; }
+            }
+
+            tabs.forEach(t => t.addEventListener('click', () => { go(Number(t.dataset.slide)); startAuto(); }));
+            dots.forEach(d => d.addEventListener('click', () => { go(Number(d.dataset.slide)); startAuto(); }));
+            document.getElementById('carPrev').addEventListener('click', () => { go(idx - 1); startAuto(); });
+            document.getElementById('carNext').addEventListener('click', () => { go(idx + 1); startAuto(); });
+            shell.addEventListener('mouseenter', stopAuto);
+            shell.addEventListener('mouseleave', startAuto);
+            startAuto();
+        })();
     </script>
 </body>
 
