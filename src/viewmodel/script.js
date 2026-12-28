@@ -617,12 +617,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         window.isItemUnlocked = function (itemId) {
             if (!itemId) return true;
-            if (localStorage.getItem('is_pro') === 'true') return true;
             if (window.PaymentManager && typeof window.PaymentManager.isItemUnlocked === 'function') {
                 return window.PaymentManager.isItemUnlocked(itemId);
             }
-            const unlocked = window.getUnlockedPurchases();
-            return unlocked.includes(String(itemId));
+            return false;
         };
 
         window.isPurchasedItem = function (itemId) {
@@ -4744,13 +4742,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                             code: code
                         };
 
+                        const realCodePrice = isProtected ? (Number(rawSource.code_price || post.code_price || rawSource.price || post.price) || 2.99) : 0;
                         localStorage.setItem('remixMeta', JSON.stringify({
                             source: srcObj,
                             originalId: post.id,
                             userId: post.user_id,
                             title: post.title,
                             is_source_protected: isProtected,
-                            code_price: rawSource.code_price || post.code_price || 2.99,
+                            code_price: realCodePrice,
                             remixRequested: true,
                             timestamp: Date.now()
                         }));
@@ -12176,7 +12175,14 @@ class PymunkTemplate(Scene):
                 // A. Handle Remix: This takes precedence over any saved state.
                 const meta = remixData;
                 const source = meta.source || {};
-                const isProtected = window.isPostCodeProtected ? window.isPostCodeProtected(meta) : (meta.is_source_protected || source.is_source_protected || source.code_access === 'paid' || source.access_tier === 'protected_code' || (source.code_price && source.code_price > 0));
+                const isProtected = meta.is_source_protected === true ||
+                    source.is_source_protected === true ||
+                    source.code_access === 'paid' ||
+                    source.access_tier === 'protected_code' ||
+                    source.access_tier === 'store_sale' ||
+                    source.is_for_sale === true ||
+                    (source.code_price && Number(source.code_price) > 0) ||
+                    (source.price && Number(source.price) > 0);
                 const currentUserId = localStorage.getItem('userId');
                 const isAuthor = currentUserId && meta.userId && String(currentUserId) === String(meta.userId);
                 const isUnlocked = window.isItemUnlocked ? window.isItemUnlocked(meta.originalId) : false;
