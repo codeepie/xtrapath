@@ -8122,6 +8122,54 @@
             }, 400);
         })();
     </script>
+    <script src="../viewmodel/waitlist_popup.js?v=1"></script>
+    <script>
+        (function () {
+            if (!window.XtraWaitlistPopup) return;
+            window.XtraWaitlistPopup.fetchStats();
+
+            function reclickBypass(btn) {
+                btn.dataset.xwlBypass = '1';
+                try { btn.click(); } finally { delete btn.dataset.xwlBypass; }
+            }
+
+            document.addEventListener('click', async function (e) {
+                const runBtn = e.target.closest('#dockManualRunBtn');
+                if (runBtn && runBtn.dataset.xwlBypass !== '1') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    let isAgentOnline = false;
+                    if (typeof window.checkLocalAgentStatus === 'function') {
+                        try { isAgentOnline = await window.checkLocalAgentStatus(false); } catch (_) {}
+                    }
+                    if (isAgentOnline) {
+                        reclickBypass(runBtn);
+                        return;
+                    }
+                    const opened = await window.XtraWaitlistPopup.open('latex', {
+                        onLocal: function () {
+                            if (typeof window.openLocalAgentModal === 'function') {
+                                window.openLocalAgentModal();
+                            } else {
+                                const modal = document.getElementById('localAgentModal');
+                                if (modal) modal.style.display = 'flex';
+                            }
+                        }
+                    });
+                    if (!opened) reclickBypass(runBtn);
+                    return;
+                }
+
+                const aiBtn = e.target.closest('#aiSendPromptBtn');
+                if (aiBtn && aiBtn.dataset.xwlBypass !== '1') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    const opened = await window.XtraWaitlistPopup.open('ai');
+                    if (!opened) reclickBypass(aiBtn);
+                }
+            }, true);
+        })();
+    </script>
 </body>
 
 </html>

@@ -10809,6 +10809,39 @@ User request: ${promptText}`;
             });
         })();
     </script>
+    <script src="../viewmodel/waitlist_popup.js?v=1"></script>
+    <script>
+        (function () {
+            if (!window.XtraWaitlistPopup) return;
+            window.XtraWaitlistPopup.fetchStats();
+
+            function reclickBypass(el) {
+                el.dataset.xwlBypass = '1';
+                try { el.click(); } finally { delete el.dataset.xwlBypass; }
+            }
+
+            document.addEventListener('click', async function (e) {
+                const aiTarget = e.target.closest('#btn-ai-send, [data-ai-prompt]');
+                if (!aiTarget || aiTarget.dataset.xwlBypass === '1') return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const opened = await window.XtraWaitlistPopup.open('ai');
+                if (!opened) reclickBypass(aiTarget);
+            }, true);
+
+            document.addEventListener('keydown', async function (e) {
+                if (e.key !== 'Enter' || e.shiftKey) return;
+                const input = e.target.closest('#ai-prompt-input');
+                if (!input || input.dataset.xwlBypass === '1') return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const opened = await window.XtraWaitlistPopup.open('ai');
+                if (!opened && typeof window.handleAiPromptSubmit === 'function') {
+                    window.handleAiPromptSubmit();
+                }
+            }, true);
+        })();
+    </script>
 </body>
 
 </html>
