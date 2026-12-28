@@ -5945,9 +5945,9 @@
 
             .monitor-head {
                 justify-content: center !important;
-                padding: 8px 10px !important;
-                background: #111216 !important;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+                padding: 6px 10px !important;
+                background: #101116 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
                 overflow-x: auto !important;
                 scrollbar-width: none !important;
             }
@@ -5970,28 +5970,45 @@
                 min-height: 0 !important;
                 min-width: 0 !important;
                 width: 100% !important;
-                padding: 12px !important;
+                padding: 14px !important;
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
                 justify-content: center !important;
                 overflow: hidden !important;
                 box-sizing: border-box !important;
-                background: #0c0d10 !important;
+                background: #090a0d !important;
+            }
+
+            .mobile-stage-toggle {
+                display: none !important;
             }
 
             .stage-frame-shell {
                 flex: 0 0 auto !important;
+                box-sizing: border-box !important;
                 width: 100% !important;
                 height: auto !important;
                 aspect-ratio: 16 / 9 !important;
                 max-width: 100% !important;
                 max-height: 100% !important;
                 margin: 0 auto !important;
-                border-radius: 8px !important;
-                border: 1px solid #333 !important;
-                background: #1a1a1a !important;
+                border-radius: 10px !important;
+                border: 1px solid rgba(255, 255, 255, 0.14) !important;
+                background: #0e1015 !important;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+                overflow: hidden !important;
                 transition: none !important;
+            }
+
+            .stage-frame-shell .whiteboard-grid-overlay {
+                opacity: 0.42 !important;
+            }
+
+            .stage-frame-shell .vf-brackets span {
+                width: 10px !important;
+                height: 10px !important;
+                border-color: rgba(255, 255, 255, 0.22) !important;
             }
 
             .stage-frame-shell.aspect-9-16 {
@@ -6005,7 +6022,7 @@
             }
 
             .stage-frame-shell.aspect-1-1 {
-                width: min(100%, 100vh) !important;
+                width: 100% !important;
                 height: auto !important;
                 aspect-ratio: 1 / 1 !important;
                 max-width: 100% !important;
@@ -6020,8 +6037,8 @@
                 grid-template-rows: auto auto !important;
                 gap: 10px 10px !important;
                 padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-                background: #111216 !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                background: #101116 !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
                 height: auto !important;
             }
 
