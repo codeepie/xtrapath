@@ -5109,8 +5109,8 @@ async def get_paid_protected_content(request: Request, item_id: str):
     }
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.get(
-            f"{base_url}/rest/v1/paid_assets",
-            params={"item_id": f"eq.{item_id}", "select": "content,format,updated_at", "limit": "1"},
+            f"{base_url}/rest/v1/posts",
+            params={"id": f"eq.{item_id}", "select": "id,title,format,source,code,video_url,media_type", "limit": "1"},
             headers=service_headers,
         )
         if resp.status_code != 200 or not resp.json():
@@ -5118,7 +5118,7 @@ async def get_paid_protected_content(request: Request, item_id: str):
         row = resp.json()[0]
 
     return JSONResponse(
-        content={"status": "ok", "item_id": item_id, "content": row.get("content"), "format": row.get("format")},
+        content={"status": "ok", "item_id": item_id, "post": row},
         headers={"Cache-Control": "private, no-store"},
     )
 
