@@ -2398,21 +2398,58 @@ async def get_admin_transactions_ledger():
     except Exception:
         pass
 
+    # 1. Primary source of truth: Supabase public.purchases (persistent across Render restarts)
+    seen_refs = set()
+    try:
+        sb_rows = await supabase_request("GET", "purchases", params={"select": "*", "order": "created_at.desc"})
+        if sb_rows and isinstance(sb_rows, list):
+            for pr in sb_rows:
+                uid = str(pr.get("user_id") or "")
+                u_info = user_map.get(uid)
+                cust_label = f"{u_info.get('full_name') or u_info.get('username') or 'Member'} ({u_info.get('email') or uid[:8]})" if u_info else f"User ({uid[:8]})"
+                amt = float(pr.get("amount") or 0)
+                currency = (pr.get("currency") or "usd").lower()
+                amt_major = amt / 100.0 if amt >= 100 else amt
+                amt_str = f"₹{amt_major:,.2f}" if currency == "inr" else f"${amt_major:,.2f} USD"
+                fee_str = f"₹{amt_major * 0.15:,.2f} (15%)" if currency == "inr" else f"${amt_major * 0.15:,.2f} (15%)"
+                ref_id = str(pr.get("gateway_payment_id") or pr.get("stripe_session_id") or pr.get("id"))
+                seen_refs.add(ref_id)
+
+                ledger.append({
+                    "id": pr.get("id"),
+                    "date": pr.get("created_at") or "",
+                    "customer": cust_label,
+                    "item": f"Creation ({str(pr.get('item_id') or '')[:12]})",
+                    "amount": amt_str,
+                    "platformFee": fee_str,
+                    "creatorCut": "85%",
+                    "gateway": f"{(pr.get('gateway') or 'Stripe').capitalize()} ({ref_id})",
+                    "status": (pr.get("status") or "completed").capitalize(),
+                    "stripeId": ref_id
+                })
+    except Exception as e:
+        print(f"[Transactions Ledger] Error querying Supabase purchases: {e}")
+
+    # 2. Merge any local SQLite records not yet present in Supabase
     try:
         with sqlite3.connect(SAVES_DB_PATH) as conn:
             conn.row_factory = sqlite3.Row
             p_rows = conn.execute("SELECT * FROM user_purchases ORDER BY created_at DESC").fetchall()
             for pr in p_rows:
+                ref_id = str(pr["gateway_payment_id"] or pr["stripe_session_id"] or pr["id"])
+                if ref_id in seen_refs:
+                    continue
                 u_info = user_map.get(pr["user_id"])
                 cust_label = f"{u_info.get('full_name') or u_info.get('username') or 'Member'} ({u_info.get('email') or pr['user_id'][:8]})" if u_info else f"User ({pr['user_id'][:8]})"
                 amt = float(pr["amount"] or 0)
                 is_inr = (pr["currency"] or "").lower() == "inr"
-                amt_str = f"₹{amt/100.0 if amt >= 100 else amt:,.2f}" if is_inr else f"${amt:,.2f} USD"
-                fee_str = f"₹{(amt/100.0 if amt >= 100 else amt)*0.15:,.2f} (15%)" if is_inr else f"${amt*0.15:,.2f} (15%)"
+                amt_major = amt / 100.0 if amt >= 100 else amt
+                amt_str = f"₹{amt_major:,.2f}" if is_inr else f"${amt_major:,.2f} USD"
+                fee_str = f"₹{amt_major * 0.15:,.2f} (15%)" if is_inr else f"${amt_major * 0.15:,.2f} (15%)"
 
                 ledger.append({
                     "id": pr["id"],
-                    "date": pr["created_at"] or "2026-09-13 12:00:00",
+                    "date": pr["created_at"] or "",
                     "customer": cust_label,
                     "item": pr["title"] or f"Creation ({pr['item_id'][:8]})",
                     "amount": amt_str,
@@ -2420,7 +2457,7 @@ async def get_admin_transactions_ledger():
                     "creatorCut": "85%",
                     "gateway": f"{(pr['gateway'] or 'Razorpay').capitalize()} ({pr['gateway_payment_id'] or 'Verified'})",
                     "status": (pr["status"] or "completed").capitalize(),
-                    "stripeId": pr["stripe_session_id"] or pr["id"]
+                    "stripeId": ref_id
                 })
     except Exception as e:
         print(f"[Transactions Ledger] Error querying user_purchases: {e}")
@@ -2496,6 +2533,8 @@ class VerifyRazorpayPaymentRequest(BaseModel):
     razorpay_payment_id: str
     razorpay_signature: str
     planType: Optional[str] = "monthly"
+    itemId: Optional[str] = None
+    itemType: Optional[str] = "asset"
     userId: Optional[str] = "usr_current_user"
     amount: Optional[int] = 999
 
@@ -2621,22 +2660,48 @@ async def verify_razorpay_payment(req: VerifyRazorpayPaymentRequest):
     if not user_id or user_id == "usr_current_user":
         raise HTTPException(status_code=400, detail="Valid signed-in userId is required.")
 
-    await supabase_request("PATCH", f"profiles?id=eq.{user_id}", json_data={"is_pro": True})
+    amount_inr = int(req.amount or 999)
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    if req.itemId:
+        await supabase_request("POST", "purchases", json_data={
+            "user_id": user_id,
+            "item_id": req.itemId,
+            "item_type": req.itemType or "asset",
+            "amount": amount_inr * 100,
+            "currency": "inr",
+            "gateway": "razorpay",
+            "gateway_payment_id": req.razorpay_payment_id,
+            "status": "completed",
+        })
+    else:
+        await supabase_request("PATCH", f"profiles?id=eq.{user_id}", json_data={"is_pro": True})
+        plan_type = (req.planType or "monthly").lower()
+        await supabase_request("POST", "subscriptions", json_data={
+            "user_id": user_id,
+            "stripe_subscription_id": req.razorpay_payment_id,
+            "stripe_customer_id": req.razorpay_order_id,
+            "status": "active",
+            "price_id": f"razorpay_{plan_type}",
+            "plan_interval": "year" if "year" in plan_type or "annual" in plan_type else "month",
+            "current_period_start": now_iso,
+            "updated_at": now_iso,
+        })
 
     for u in _ADMIN_USERS_STORE:
-        if u["id"] == user_id:
+        if u["id"] == user_id and not req.itemId:
             u["isPro"] = True
             u["role"] = "Pro Member"
 
-    amount_str = f"₹{req.amount or 999}"
+    amount_str = f"₹{amount_inr}"
     new_ledger_entry = {
         "id": f"tx_rzp_{uuid.uuid4().hex[:6]}",
         "date": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
         "customer": f"User ({user_id})",
-        "item": f"XtraPath Pro Membership ({req.planType or 'Monthly'})",
+        "item": f"Item ({req.itemId})" if req.itemId else f"XtraPath Pro Membership ({req.planType or 'Monthly'})",
         "amount": amount_str,
         "platformFee": f"{amount_str} (100%)",
-        "creatorCut": "—",
+        "creatorCut": "—" if not req.itemId else "85%",
         "gateway": "Razorpay (UPI / NetBanking / Cards)",
         "status": "Success",
         "stripeId": req.razorpay_payment_id
@@ -2645,10 +2710,11 @@ async def verify_razorpay_payment(req: VerifyRazorpayPaymentRequest):
 
     return {
         "success": True,
-        "message": f"Payment of {amount_str} verified! XtraPath Pro membership activated successfully.",
+        "message": f"Payment of {amount_str} verified!",
         "paymentId": req.razorpay_payment_id,
-        "isPro": True,
+        "isPro": not bool(req.itemId),
         "plan": req.planType or "monthly",
+        "itemId": req.itemId,
         "ledgerId": new_ledger_entry["id"]
     }
 
