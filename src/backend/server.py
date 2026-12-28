@@ -218,7 +218,7 @@ async def supabase_request(method: str, endpoint: str, json_data: Any = None, pa
             return None
 
 # Read allowed origins from environment variable or allow all localhost ports + xtrapath domains + local file/null origins
-CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,https://www.xtrapath.com,https://xtrapath.com,https://xtrapath.io,null")
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,https://www.xtrapath.com,https://xtrapath.com,https://xtrapath.io")
 origins = [origin.strip() for origin in CORS_ORIGINS.split(",") if origin.strip()]
 
 app.add_middleware(
@@ -2979,8 +2979,12 @@ async def capture_paypal_order(req: CapturePayPalOrderRequest):
                         payer_email = payer.get("email_address")
                     print(f"[PayPal Live Capture Success]: Order {req.orderId} status={status}, payer={payer_email}")
             elif res.status_code == 422 and "ORDER_ALREADY_CAPTURED" in res.text:
-                is_live_verified = True
-                print(f"[PayPal Order Already Captured]: {req.orderId}")
+                print(f"[PayPal Order Already Captured — Replay Rejected]: {req.orderId}")
+                return {
+                    "success": False,
+                    "message": "This PayPal order has already been captured and cannot be reused.",
+                    "verifiedLive": False
+                }
             else:
                 print(f"[PayPal Capture Error] {res.status_code}: {res.text}")
                 return {
