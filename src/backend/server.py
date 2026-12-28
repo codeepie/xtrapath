@@ -4983,8 +4983,56 @@ class CustomStaticFiles(StaticFiles):
                     return FileResponse(os.path.join(SRC_DIR, "views", "404.html"), status_code=404)
             raise
 
+MAX_PUBLIC_MEDIA_BYTES = 50 * 1024 * 1024   # 50 MB
+MAX_PAID_MEDIA_BYTES = 100 * 1024 * 1024    # 100 MB
+BLOCKED_UPLOAD_EXTS = {".html", ".htm", ".xhtml", ".js", ".mjs", ".php", ".sh", ".bat", ".exe", ".dll", ".py"}
+
+
+async def _require_supabase_user(request: Request) -> str:
+    """Verify Supabase Bearer JWT and return the authenticated user_id."""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Sign in required")
+
+    token = auth_header.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Sign in required")
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        raise HTTPException(status_code=503, detail="Supabase service role not configured")
+
+    base_url = SUPABASE_URL.rstrip("/")
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        user_resp = await client.get(
+            f"{base_url}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
+        )
+        if user_resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+        user_id = user_resp.json().get("id")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid user")
+        return str(user_id)
+
+
+async def _read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an uploaded file enforcing an upper byte limit to prevent OOM."""
+    data = await file.read(max_bytes + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"File exceeds {max_bytes // (1024 * 1024)} MB limit")
+    return data
+
+
+def _validate_upload_extension(filename: str) -> None:
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext in BLOCKED_UPLOAD_EXTS:
+        raise HTTPException(status_code=400, detail=f"File type '{ext}' is not allowed")
+
+
 @app.post("/api/media/upload")
-async def upload_media_to_r2(file: UploadFile = File(...), folder: str = "media"):
+async def upload_media_to_r2(request: Request, file: UploadFile = File(...), folder: str = "media"):
+    await _require_supabase_user(request)
     try:
         from src.backend.r2_storage import is_r2_configured, upload_bytes_to_r2
     except ImportError:
@@ -4993,9 +5041,8 @@ async def upload_media_to_r2(file: UploadFile = File(...), folder: str = "media"
     if not is_r2_configured():
         return JSONResponse(status_code=503, content={"detail": "R2 storage is not configured"})
 
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=400, detail="Empty file")
+    _validate_upload_extension(file.filename or "")
+    data = await _read_upload_limited(file, MAX_PUBLIC_MEDIA_BYTES)
 
     result = upload_bytes_to_r2(
         data=data,
@@ -5007,7 +5054,8 @@ async def upload_media_to_r2(file: UploadFile = File(...), folder: str = "media"
 
 
 @app.post("/api/paid/upload")
-async def upload_paid_media_to_r2(file: UploadFile = File(...), folder: str = "paid"):
+async def upload_paid_media_to_r2(request: Request, file: UploadFile = File(...), folder: str = "paid"):
+    await _require_supabase_user(request)
     try:
         from src.backend.r2_storage import is_paid_r2_configured, upload_paid_bytes_to_r2
     except ImportError:
@@ -5016,9 +5064,7 @@ async def upload_paid_media_to_r2(file: UploadFile = File(...), folder: str = "p
     if not is_paid_r2_configured():
         return JSONResponse(status_code=503, content={"detail": "Private R2 paid bucket is not configured"})
 
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=400, detail="Empty file")
+    data = await _read_upload_limited(file, MAX_PAID_MEDIA_BYTES)
 
     result = upload_paid_bytes_to_r2(
         data=data,
@@ -5031,15 +5077,7 @@ async def upload_paid_media_to_r2(file: UploadFile = File(...), folder: str = "p
 
 async def _verify_paid_access(request: Request, item_id: str) -> str:
     """Verify Supabase JWT and confirm the user either purchased or owns item_id."""
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Sign in required")
-
-    token = auth_header.split(" ", 1)[1].strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="Sign in required")
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        raise HTTPException(status_code=503, detail="Supabase service role not configured")
+    user_id = await _require_supabase_user(request)
 
     base_url = SUPABASE_URL.rstrip("/")
     service_headers = {
@@ -5048,16 +5086,6 @@ async def _verify_paid_access(request: Request, item_id: str) -> str:
     }
 
     async with httpx.AsyncClient(timeout=10.0) as client:
-        user_resp = await client.get(
-            f"{base_url}/auth/v1/user",
-            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
-        )
-        if user_resp.status_code != 200:
-            raise HTTPException(status_code=401, detail="Invalid or expired session")
-        user_id = user_resp.json().get("id")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid user")
-
         purchase_resp = await client.get(
             f"{base_url}/rest/v1/purchases",
             params={"user_id": f"eq.{user_id}", "item_id": f"eq.{item_id}", "select": "id", "limit": "1"},
@@ -5079,6 +5107,19 @@ async def _verify_paid_access(request: Request, item_id: str) -> str:
     raise HTTPException(status_code=403, detail="Purchase required")
 
 
+def _post_references_key(post: dict, key: str) -> bool:
+    """Check whether the requested R2 object key is actually referenced by the post."""
+    def _walk(val) -> bool:
+        if isinstance(val, str):
+            return val == key or val.endswith("/" + key)
+        if isinstance(val, dict):
+            return any(_walk(v) for v in val.values())
+        if isinstance(val, list):
+            return any(_walk(v) for v in val)
+        return False
+    return _walk(post)
+
+
 @app.get("/api/paid/download")
 async def get_paid_download_url(request: Request, item_id: str, key: str, filename: str = ""):
     try:
@@ -5089,8 +5130,29 @@ async def get_paid_download_url(request: Request, item_id: str, key: str, filena
     if not is_paid_r2_configured():
         return JSONResponse(status_code=503, content={"detail": "Private R2 paid bucket is not configured"})
 
+    clean_key = (key or "").strip()
+    if not clean_key or clean_key.startswith("/") or ".." in clean_key:
+        raise HTTPException(status_code=400, detail="Invalid asset key")
+
     await _verify_paid_access(request, item_id)
-    url = create_paid_download_url(key=key, expires_seconds=300, download_filename=filename or None)
+
+    base_url = SUPABASE_URL.rstrip("/")
+    service_headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+    }
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            f"{base_url}/rest/v1/posts",
+            params={"id": f"eq.{item_id}", "select": "id,source,video_url", "limit": "1"},
+            headers=service_headers,
+        )
+        if resp.status_code != 200 or not resp.json():
+            raise HTTPException(status_code=404, detail="Item not found")
+        if not _post_references_key(resp.json()[0], clean_key):
+            raise HTTPException(status_code=403, detail="Asset key does not belong to this item")
+
+    url = create_paid_download_url(key=clean_key, expires_seconds=300, download_filename=filename or None)
     return JSONResponse(
         content={"status": "ok", "url": url, "expires_in": 300},
         headers={"Cache-Control": "private, no-store"},
