@@ -517,6 +517,29 @@ class PortalSessionRequest(BaseModel):
     userId: str
     returnUrl: Optional[str] = None
 
+async def _resolve_server_item_price_usd(item_id: Optional[str]):
+    """Look up authoritative USD price and title for an item from Supabase posts."""
+    if not item_id or item_id in ("pro_plan", "item"):
+        return None
+    try:
+        rows = await supabase_request(
+            "GET",
+            "posts",
+            params={"id": f"eq.{item_id}", "select": "id,title,price,code_price,source", "limit": "1"},
+        )
+        if not rows or not isinstance(rows, list):
+            return None
+        row = rows[0]
+        src = row.get("source") if isinstance(row.get("source"), dict) else {}
+        raw_price = row.get("price") or row.get("code_price") or src.get("price") or src.get("code_price")
+        price_val = float(raw_price)
+        if price_val > 0:
+            return (price_val, row.get("title") or "")
+    except Exception:
+        pass
+    return None
+
+
 @api_router.post("/create-checkout-session")
 async def create_checkout_session(req: CheckoutSessionRequest, request: Request):
     """Creates a real Stripe Checkout Session for Subscriptions or One-Time Product Purchases."""
@@ -571,8 +594,14 @@ async def create_checkout_session(req: CheckoutSessionRequest, request: Request)
                     "quantity": 1
                 })
             else:
-                unit_amount = req.priceAmount if (req.priceAmount and req.priceAmount > 0) else 499
-                item_title = req.title or f"XtraPath {req.itemType.capitalize() if req.itemType else 'Product'}"
+                server_item = await _resolve_server_item_price_usd(req.itemId)
+                if server_item:
+                    price_usd, db_title = server_item
+                    unit_amount = max(50, int(round(price_usd * 100)))
+                    item_title = db_title or req.title or f"XtraPath {req.itemType.capitalize() if req.itemType else 'Product'}"
+                else:
+                    unit_amount = max(50, int(req.priceAmount)) if (req.priceAmount and req.priceAmount > 0) else 499
+                    item_title = req.title or f"XtraPath {req.itemType.capitalize() if req.itemType else 'Product'}"
                 line_items.append({
                     "price_data": {
                         "currency": "usd",
@@ -2493,7 +2522,14 @@ async def get_razorpay_config():
 @api_router.post("/razorpay/create-order")
 async def create_razorpay_order(req: CreateRazorpayOrderRequest):
     """Creates an official Razorpay order in INR Paise for UPI / Cards / NetBanking checkout."""
-    amount_in_paise = int(req.amount * 100)
+    server_item = await _resolve_server_item_price_usd(req.itemId)
+    if server_item:
+        price_usd, _ = server_item
+        amount_in_paise = max(100, int(round(price_usd * 83 * 100)))
+    else:
+        if not req.amount or req.amount <= 0:
+            raise HTTPException(status_code=400, detail="Valid payment amount is required.")
+        amount_in_paise = max(100, int(req.amount * 100))
     receipt_id = f"rcpt_{uuid.uuid4().hex[:8]}"
 
     order_data = {
