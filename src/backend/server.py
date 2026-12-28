@@ -3090,60 +3090,34 @@ async def capture_paypal_order(req: CapturePayPalOrderRequest):
     }
 
 @api_router.get("/user/purchases")
-async def get_user_purchases(userId: Optional[str] = None):
-    """Returns all verified purchased digital items, courses, and active subscriptions for a user."""
-    uid = userId or "usr_current_user"
+async def get_user_purchases(request: Request, userId: Optional[str] = None):
+    """Returns verified purchased items and subscription status for the authenticated user only."""
+    uid = await _require_supabase_user(request)
     purchases = []
-    
-    # 1. Query SQLite persistent store
+    existing_ids = set()
+
+    # 1. Query SQLite store scoped strictly to authenticated user
     try:
         init_saves_db()
         with sqlite3.connect(SAVES_DB_PATH) as conn:
             conn.row_factory = sqlite3.Row
             cur = conn.cursor()
-            if uid:
-                cur.execute("SELECT * FROM user_purchases WHERE user_id = ? ORDER BY created_at DESC", (str(uid),))
-                for r in cur.fetchall():
-                    purchases.append(dict(r))
-            if uid != "usr_current_user":
-                cur.execute("SELECT * FROM user_purchases WHERE user_id = 'usr_current_user' ORDER BY created_at DESC")
-                existing_item_ids = {str(p.get("item_id")) for p in purchases if p.get("item_id")}
-                for r in cur.fetchall():
-                    rd = dict(r)
-                    if str(rd.get("item_id")) not in existing_item_ids:
-                        purchases.append(rd)
-                        existing_item_ids.add(str(rd.get("item_id")))
-                        try:
-                            conn.execute("""
-                                INSERT OR IGNORE INTO user_purchases
-                                (id, user_id, item_id, item_type, title, amount, currency, gateway, gateway_payment_id, stripe_session_id, payer_email, status, created_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                            """, (
-                                f"pur_lnk_{uid[:8]}_{rd.get('item_id')}", str(uid), rd.get("item_id"), rd.get("item_type"),
-                                rd.get("title"), rd.get("amount"), rd.get("currency"), rd.get("gateway"),
-                                rd.get("gateway_payment_id"), rd.get("stripe_session_id"), rd.get("payer_email"),
-                                rd.get("status")
-                            ))
-                        except Exception:
-                            pass
-            else:
-                cur.execute("SELECT * FROM user_purchases WHERE user_id = '1bd2473a-adf7-4340-9040-29140b6b75ad' ORDER BY created_at DESC")
-                existing_item_ids = {str(p.get("item_id")) for p in purchases if p.get("item_id")}
-                for r in cur.fetchall():
-                    rd = dict(r)
-                    if str(rd.get("item_id")) not in existing_item_ids:
-                        purchases.append(rd)
-                        existing_item_ids.add(str(rd.get("item_id")))
+            cur.execute("SELECT * FROM user_purchases WHERE user_id = ? ORDER BY created_at DESC", (str(uid),))
+            for r in cur.fetchall():
+                rd = dict(r)
+                item_id = str(rd.get("item_id") or "")
+                if item_id and item_id not in existing_ids:
+                    purchases.append(rd)
+                    existing_ids.add(item_id)
     except Exception as e:
         print(f"[User Purchases SQLite Error]: {e}")
 
-    # 2. Server memory store of verified purchases in this session
-    mem_purchases = _USER_PURCHASES_DB.get(uid, [])
-    existing_ids = {str(p.get("item_id")) for p in purchases if p.get("item_id")}
-    for mp in mem_purchases:
-        if str(mp.get("item_id")) not in existing_ids:
+    # 2. Server memory store scoped strictly to authenticated user
+    for mp in _USER_PURCHASES_DB.get(uid, []):
+        item_id = str(mp.get("item_id") or "")
+        if item_id and item_id not in existing_ids:
             purchases.append(mp)
-            existing_ids.add(str(mp.get("item_id")))
+            existing_ids.add(item_id)
 
     # 3. Query Supabase (if table exists)
     try:
