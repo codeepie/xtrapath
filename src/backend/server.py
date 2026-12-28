@@ -5007,6 +5007,73 @@ async def upload_media_to_r2(file: UploadFile = File(...), folder: str = "media"
     return {"status": "ok", **result}
 
 
+@app.post("/api/paid/upload")
+async def upload_paid_media_to_r2(file: UploadFile = File(...), folder: str = "paid"):
+    try:
+        from src.backend.r2_storage import is_paid_r2_configured, upload_paid_bytes_to_r2
+    except ImportError:
+        from r2_storage import is_paid_r2_configured, upload_paid_bytes_to_r2
+
+    if not is_paid_r2_configured():
+        return JSONResponse(status_code=503, content={"detail": "Private R2 paid bucket is not configured"})
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+
+    result = upload_paid_bytes_to_r2(
+        data=data,
+        filename=file.filename or "asset.bin",
+        content_type=file.content_type or "application/octet-stream",
+        folder=folder,
+    )
+    return {"status": "ok", **result}
+
+
+@app.get("/api/paid/download")
+async def get_paid_download_url(request: Request, item_id: str, key: str, filename: str = ""):
+    try:
+        from src.backend.r2_storage import create_paid_download_url, is_paid_r2_configured
+    except ImportError:
+        from r2_storage import create_paid_download_url, is_paid_r2_configured
+
+    if not is_paid_r2_configured():
+        return JSONResponse(status_code=503, content={"detail": "Private R2 paid bucket is not configured"})
+
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Sign in required")
+
+    token = auth_header.split(" ", 1)[1].strip()
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        raise HTTPException(status_code=503, detail="Supabase service role not configured")
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        user_resp = await client.get(
+            f"{SUPABASE_URL.rstrip('/')}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
+        )
+        if user_resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+        user_id = user_resp.json().get("id")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid user")
+
+        purchase_resp = await client.get(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1/purchases",
+            params={"user_id": f"eq.{user_id}", "item_id": f"eq.{item_id}", "select": "id", "limit": "1"},
+            headers={
+                "apikey": SUPABASE_SERVICE_ROLE_KEY,
+                "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+            },
+        )
+        if purchase_resp.status_code != 200 or not purchase_resp.json():
+            raise HTTPException(status_code=403, detail="Purchase required")
+
+    url = create_paid_download_url(key=key, expires_seconds=300, download_filename=filename or None)
+    return {"status": "ok", "url": url, "expires_in": 300}
+
+
 @app.exception_handler(404)
 async def custom_404_handler(request: Request, exc):
     if request.url.path.startswith("/api/"):
