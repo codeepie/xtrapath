@@ -6316,23 +6316,25 @@
 
     <!-- TOP HEADER (46px Clean Studio Bar) -->
     <header class="topbar">
-        <button type="button" class="ms-back-btn" id="ms-back-btn"
-            onclick="window.goBackFromMovieStudio?.()" title="Back" aria-label="Go Back">
-            <i class="ri-arrow-left-s-line"></i>
-        </button>
-        <span class="ms-back-sep" aria-hidden="true"></span>
-        <button type="button" class="ms-mobile-menu-btn" id="ms-mobile-menu-btn"
-            onclick="window.toggleMsMobileMenu?.()" title="Menu" aria-label="Open Menu">
-            <i class="ri-menu-line"></i>
-        </button>
-        <a href="/views/xtraTools.html" class="brand-cluster" title="Back to XtraTools">
-            <div class="brand-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/></svg></div>
-            <div class="brand-title">
-                <span>Movie</span>
-                <span class="badge-pro">PRO</span>
-                <span class="brand-badge" id="topbar-scene-badge" style="display:none;">Empty Project</span>
-            </div>
-        </a>
+        <div class="ms-header-left" style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <button type="button" class="ms-back-btn" id="ms-back-btn"
+                onclick="window.goBackFromMovieStudio?.()" title="Back" aria-label="Go Back">
+                <i class="ri-arrow-left-s-line"></i>
+            </button>
+            <span class="ms-back-sep" aria-hidden="true"></span>
+            <button type="button" class="ms-mobile-menu-btn" id="ms-mobile-menu-btn"
+                onclick="window.toggleMsMobileMenu?.()" title="Menu" aria-label="Open Menu">
+                <i class="ri-menu-line"></i>
+            </button>
+            <a href="/views/xtraTools.html" class="brand-cluster" title="Back to XtraTools">
+                <div class="brand-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/></svg></div>
+                <div class="brand-title">
+                    <span>Movie</span>
+                    <span class="badge-pro">PRO</span>
+                    <span class="brand-badge" id="topbar-scene-badge" style="display:none;">Empty Project</span>
+                </div>
+            </a>
+        </div>
 
         <div class="center-capsule">
             <span class="cyan-dot"></span>
