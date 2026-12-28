@@ -5123,6 +5123,101 @@ async def get_paid_protected_content(request: Request, item_id: str):
     )
 
 
+WAITLIST_GOAL = int(os.environ.get("WAITLIST_GOAL", "100"))
+CLOUD_RENDER_ENABLED = os.environ.get("CLOUD_RENDER_ENABLED", "false").strip().lower() == "true"
+CLOUD_AI_ENABLED = os.environ.get("CLOUD_AI_ENABLED", "false").strip().lower() == "true"
+
+
+class WaitlistRequest(BaseModel):
+    email: str
+    features: List[str] = ["manim", "latex", "ai"]
+    plan_interest: str = "paid"
+
+
+@app.get("/api/waitlist/stats")
+async def get_waitlist_stats():
+    count = 0
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(
+                    f"{SUPABASE_URL.rstrip('/')}/rest/v1/cloud_waitlist",
+                    params={"select": "id"},
+                    headers={
+                        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+                        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+                        "Prefer": "count=exact",
+                        "Range": "0-0",
+                    },
+                )
+                content_range = resp.headers.get("content-range", "")
+                if "/" in content_range:
+                    total = content_range.split("/")[-1]
+                    if total.isdigit():
+                        count = int(total)
+        except Exception:
+            pass
+    return {
+        "count": count,
+        "goal": WAITLIST_GOAL,
+        "cloud_render_enabled": CLOUD_RENDER_ENABLED,
+        "cloud_ai_enabled": CLOUD_AI_ENABLED,
+    }
+
+
+@app.post("/api/waitlist")
+async def join_cloud_waitlist(req: WaitlistRequest):
+    email = (req.email or "").strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1] or len(email) > 254:
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+
+    allowed_features = {"manim", "latex", "ai"}
+    features = [f for f in req.features if f in allowed_features] or ["manim", "latex", "ai"]
+    plan_interest = req.plan_interest if req.plan_interest in ("free", "paid") else "paid"
+
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+
+    base_url = SUPABASE_URL.rstrip("/")
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    already_joined = False
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        existing = await client.get(
+            f"{base_url}/rest/v1/cloud_waitlist",
+            params={"email": f"eq.{email}", "select": "id", "limit": "1"},
+            headers=headers,
+        )
+        if existing.status_code == 200 and existing.json():
+            already_joined = True
+            await client.patch(
+                f"{base_url}/rest/v1/cloud_waitlist",
+                params={"email": f"eq.{email}"},
+                json={"features": features, "plan_interest": plan_interest},
+                headers=headers,
+            )
+        else:
+            ins = await client.post(
+                f"{base_url}/rest/v1/cloud_waitlist",
+                json={"email": email, "features": features, "plan_interest": plan_interest},
+                headers=headers,
+            )
+            if ins.status_code not in (200, 201):
+                raise HTTPException(status_code=500, detail="Could not save waitlist signup")
+
+    stats = await get_waitlist_stats()
+    return {
+        "status": "ok",
+        "already_joined": already_joined,
+        "count": stats["count"],
+        "goal": stats["goal"],
+    }
+
+
 @app.exception_handler(404)
 async def custom_404_handler(request: Request, exc):
     if request.url.path.startswith("/api/"):

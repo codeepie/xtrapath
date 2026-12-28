@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Rendering &amp; AI Waitlist | XtraPath</title>
+    <meta name="description" content="Join the waitlist for XtraPath cloud Manim rendering, cloud LaTeX PDF compilation, and hosted AI.">
+    <style>
+        :root {
+            --bg: #0c0d10;
+            --surface: #111216;
+            --elevated: #18191f;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.16);
+            --text: #eceef2;
+            --muted: #9ca3af;
+            --faint: #6b7280;
+            --ok: #22c55e;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px 48px;
+        }
+
+        .wrap {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+        }
+
+        .brand {
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        .back-link {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.82rem;
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            border-radius: 6px;
+        }
+
+        .back-link:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: 1.65rem;
+            font-weight: 650;
+            letter-spacing: -0.025em;
+            line-height: 1.2;
+        }
+
+        .lead {
+            margin: 0 0 24px;
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.55;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .progress-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        .progress-head strong {
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--elevated);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--text);
+            border-radius: 999px;
+            transition: width 0.35s ease;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.74rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--faint);
+            margin-bottom: 8px;
+        }
+
+        .checks {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .check-pill {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 10px 10px;
+            border-radius: 8px;
+            background: var(--elevated);
+            border: 1px solid var(--border);
+            font-size: 0.82rem;
+            color: var(--text);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .check-pill input {
+            accent-color: #eceef2;
+            margin: 0;
+        }
+
+        .plan-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .plan-option {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--elevated);
+            color: var(--muted);
+            font-size: 0.8rem;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .plan-option strong {
+            display: block;
+            color: var(--text);
+            font-size: 0.84rem;
+            margin-bottom: 2px;
+        }
+
+        .plan-option.active {
+            border-color: var(--border-strong);
+            background: #22242c;
+            color: var(--text);
+        }
+
+        input[type="email"] {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+            outline: none;
+        }
+
+        input[type="email"]:focus {
+            border-color: var(--border-strong);
+        }
+
+        .submit-btn {
+            width: 100%;
+            height: 42px;
+            border: none;
+            border-radius: 8px;
+            background: var(--text);
+            color: #0c0d10;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .submit-btn:hover { background: #ffffff; }
+        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .status {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: var(--muted);
+            display: none;
+        }
+
+        .status.ok { color: var(--ok); display: block; }
+        .status.err { color: #f87171; display: block; }
+
+        .note {
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--faint);
+            line-height: 1.55;
+        }
+
+        .note strong { color: var(--muted); }
+
+        @media (max-width: 480px) {
+            .checks { grid-template-columns: 1fr; }
+            .plan-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <header class="topbar">
+            <a class="brand" href="/">XtraPath</a>
+            <a class="back-link" href="/views/xtraTools.html">Back to Tools</a>
+        </header>
+
+        <h1>Cloud Rendering &amp; AI Waitlist</h1>
+        <p class="lead">
+            Server-side Manim, LaTeX PDF compilation, and hosted AI activate once enough creators sign up to cover GPU and API server costs. Local rendering and XtraGraph remain free today.
+        </p>
+
+        <div class="card">
+            <div class="progress-head">
+                <span>Launch threshold</span>
+                <strong id="progressLabel">0 / 100 joined</strong>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <form id="waitlistForm">
+                <span class="field-label">Features you want</span>
+                <div class="checks">
+                    <label class="check-pill"><input type="checkbox" name="features" value="manim" checked> Manim</label>
+                    <label class="check-pill"><input type="checkbox" name="features" value="latex" checked> LaTeX PDF</label>
+                    <label class="check-pill"><input type="checkbox" name="features" value="ai" checked> Hosted AI</label>
+                </div>
+
+                <span class="field-label">Plan interest</span>
+                <div class="plan-row">
+                    <button type="button" class="plan-option active" data-plan="paid">
+                        <strong>Pro plan</strong>
+                        <span>&#8377;299/mo or $9/mo at launch</span>
+                    </button>
+                    <button type="button" class="plan-option" data-plan="free">
+                        <strong>Free tier</strong>
+                        <span>Notify me when available</span>
+                    </button>
+                </div>
+
+                <span class="field-label">Email</span>
+                <input type="email" id="waitlistEmail" placeholder="you@example.com" required autocomplete="email">
+
+                <button type="submit" class="submit-btn" id="submitBtn">Join waitlist</button>
+                <div class="status" id="statusMsg" role="status"></div>
+            </form>
+
+            <div class="note">
+                <strong>Available right now for free:</strong> XtraGraph 2D/3D, XtraBook and Movie Studio editing, and local rendering via the desktop agent. No payment is charged to join this waitlist.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedPlan = 'paid';
+
+        function updateProgress(count, goal) {
+            const safeGoal = Math.max(1, Number(goal) || 100);
+            const safeCount = Math.max(0, Number(count) || 0);
+            document.getElementById('progressLabel').textContent = `${safeCount} / ${safeGoal} joined`;
+            document.getElementById('progressFill').style.width = `${Math.min(100, (safeCount / safeGoal) * 100)}%`;
+        }
+
+        fetch('/api/waitlist/stats')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => { if (data) updateProgress(data.count, data.goal); })
+            .catch(() => {});
+
+        document.querySelectorAll('.plan-option').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedPlan = btn.dataset.plan;
+                document.querySelectorAll('.plan-option').forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
+
+        document.getElementById('waitlistForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const status = document.getElementById('statusMsg');
+            const email = document.getElementById('waitlistEmail').value.trim();
+            const features = [...document.querySelectorAll('input[name="features"]:checked')].map(el => el.value);
+
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            status.className = 'status';
+            status.textContent = '';
+
+            try {
+                const resp = await fetch('/api/waitlist', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, features, plan_interest: selectedPlan }),
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Could not save signup');
+
+                updateProgress(data.count, data.goal);
+                status.className = 'status ok';
+                status.textContent = data.already_joined
+                    ? 'Preferences updated. You are already on the waitlist.'
+                    : 'Added to the waitlist. We will email you before cloud features open.';
+                btn.textContent = 'Joined';
+            } catch (err) {
+                status.className = 'status err';
+                status.textContent = err.message || 'Could not join right now. Try again.';
+                btn.disabled = false;
+                btn.textContent = 'Join waitlist';
+            }
+        });
+    </script>
+</body>
+
+</html>
