@@ -5111,8 +5111,11 @@ def _validate_upload_extension(filename: str) -> None:
 
 
 @app.post("/api/media/upload")
-async def upload_media_to_r2(request: Request, file: UploadFile = File(...), folder: str = "media"):
-    await _require_supabase_user(request)
+async def upload_media_to_r2(
+    file: UploadFile = File(...),
+    folder: str = "media",
+    _user_id: str = Depends(_require_supabase_user),
+):
     try:
         from src.backend.r2_storage import is_r2_configured, upload_bytes_to_r2
     except ImportError:
@@ -5134,8 +5137,11 @@ async def upload_media_to_r2(request: Request, file: UploadFile = File(...), fol
 
 
 @app.post("/api/paid/upload")
-async def upload_paid_media_to_r2(request: Request, file: UploadFile = File(...), folder: str = "paid"):
-    await _require_supabase_user(request)
+async def upload_paid_media_to_r2(
+    file: UploadFile = File(...),
+    folder: str = "paid",
+    _user_id: str = Depends(_require_supabase_user),
+):
     try:
         from src.backend.r2_storage import is_paid_r2_configured, upload_paid_bytes_to_r2
     except ImportError:

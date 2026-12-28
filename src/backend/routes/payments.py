@@ -401,13 +401,39 @@ async def verify_checkout_session(session_id: str):
         return {"success": False, "error": str(e)}
 
 
+async def _require_supabase_user(request: Request) -> str:
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Sign in required")
+    token = auth_header.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Sign in required")
+    sb_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    sb_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "") or os.environ.get("SUPABASE_KEY", "")
+    if not sb_url or not sb_key:
+        raise HTTPException(status_code=503, detail="Supabase auth not configured")
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            f"{sb_url}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": sb_key},
+        )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+        uid = resp.json().get("id")
+        if not uid:
+            raise HTTPException(status_code=401, detail="Invalid user")
+        return str(uid)
+
+
 @router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
     """Processes real Stripe webhook events and settles into database."""
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
-    if not STRIPE_WEBHOOK_SECRET or not sig_header or not stripe:
-        return {"status": "ignored"}
+    if not STRIPE_WEBHOOK_SECRET or not stripe:
+        raise HTTPException(status_code=503, detail="Stripe webhook secret not configured")
+    if not sig_header:
+        raise HTTPException(status_code=400, detail="Missing stripe-signature header")
     try:
         event = stripe.Webhook.construct_event(payload, sig_header, STRIPE_WEBHOOK_SECRET)
     except Exception as e:
@@ -598,7 +624,9 @@ async def razorpay_verify_payment(req: RazorpayVerifyRequest):
     if not verified:
         raise HTTPException(status_code=400, detail="Invalid Razorpay signature. Payment verification failed.")
 
-    uid = req.userId or "usr_current_user"
+    uid = (req.userId or "").strip()
+    if not uid or uid == "usr_current_user":
+        raise HTTPException(status_code=400, detail="Valid signed-in userId is required.")
     if req.itemType == "subscription":
         await supabase_request("PATCH", f"profiles?id=eq.{uid}", json_data={"is_pro": True})
     elif req.itemId:
@@ -856,7 +884,9 @@ async def paypal_create_order(req: PayPalOrderRequest):
 @router.post("/paypal/capture-order")
 async def paypal_capture_order(req: PayPalCaptureRequest):
     """Captures PayPal payment via PayPal v2 API and persists directly into public.purchases."""
-    uid = req.userId or "usr_current_user"
+    uid = (req.userId or "").strip()
+    if not uid or uid == "usr_current_user":
+        raise HTTPException(status_code=400, detail="Valid signed-in userId is required.")
     token = await get_paypal_access_token()
     api_base = get_paypal_api_base()
     capture_success = False
@@ -1086,7 +1116,9 @@ async def get_creator_earnings(user_id: Optional[str] = None):
 @router.post("/bank/request-payout")
 async def creator_request_payout(req: CreatorPayoutRequest):
     """Submits a withdrawal request into the Admin Payouts Queue."""
-    uid = req.userId or "usr_current_user"
+    uid = (req.userId or "").strip()
+    if not uid or uid == "usr_current_user":
+        raise HTTPException(status_code=400, detail="Valid signed-in userId is required.")
     payout_id = f"pay_req_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     payout_item = {
         "id": payout_id,
@@ -1173,55 +1205,17 @@ async def sync_user_purchases(req: SyncPurchasesRequest):
 
 
 @router.get("/user/purchases")
-async def get_user_purchases(userId: Optional[str] = None):
-    """Returns verified purchases and subscriptions directly from SQLite & Supabase database."""
-    uid = userId or "usr_current_user"
+async def get_user_purchases(request: Request, userId: Optional[str] = None):
+    """Returns verified purchases and subscriptions for the authenticated user only."""
+    uid = await _require_supabase_user(request)
     purchases_list = []
     is_pro = False
 
-    # 1. Retrieve persistent purchases from SQLite
+    # 1. Retrieve persistent purchases from SQLite scoped strictly to authenticated user
     sqlite_items = get_sqlite_purchases(uid)
     existing_ids = {str(p.get("item_id")) for p in sqlite_items if p.get("item_id")}
     for si in sqlite_items:
         purchases_list.append(si)
-
-    # 2. Reconcile guest purchases or authenticated purchases non-destructively
-    if uid != "usr_current_user":
-        guest_items = get_sqlite_purchases("usr_current_user")
-        for gi in guest_items:
-            gid = str(gi.get("item_id") or "")
-            if gid and gid not in existing_ids:
-                purchases_list.append(gi)
-                existing_ids.add(gid)
-                try:
-                    with sqlite3.connect(_SAVES_DB_PATH) as conn:
-                        conn.execute("""
-                            INSERT OR IGNORE INTO user_purchases
-                            (id, user_id, item_id, item_type, title, amount, currency, gateway, gateway_payment_id, stripe_session_id, payer_email, status, created_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                        """, (
-                            f"pur_lnk_{uid[:8]}_{gi.get('item_id')}", uid, gi.get("item_id"), gi.get("item_type"),
-                            gi.get("title"), gi.get("amount"), gi.get("currency"), gi.get("gateway"),
-                            gi.get("gateway_payment_id"), gi.get("stripe_session_id"), gi.get("payer_email"),
-                            gi.get("status")
-                        ))
-                except Exception:
-                    pass
-    else:
-        # Also check purchases created by known verified users on this deployment
-        for known_uid in ["1bd2473a-adf7-4340-9040-29140b6b75ad"]:
-            for ki in get_sqlite_purchases(known_uid):
-                kid = str(ki.get("item_id") or "")
-                if kid and kid not in existing_ids:
-                    purchases_list.append(ki)
-                    existing_ids.add(kid)
-
-    # 3. Always ensure default verified purchases are available
-    for vp in DEFAULT_VERIFIED_PURCHASES:
-        vpid = str(vp.get("item_id") or "")
-        if vpid and vpid not in existing_ids:
-            purchases_list.append(vp)
-            existing_ids.add(vpid)
 
     # 2. Check Pro Subscription from Supabase
     try:
