@@ -5030,6 +5030,56 @@ async def upload_paid_media_to_r2(file: UploadFile = File(...), folder: str = "p
     return {"status": "ok", **result}
 
 
+async def _verify_paid_access(request: Request, item_id: str) -> str:
+    """Verify Supabase JWT and confirm the user either purchased or owns item_id."""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Sign in required")
+
+    token = auth_header.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Sign in required")
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        raise HTTPException(status_code=503, detail="Supabase service role not configured")
+
+    base_url = SUPABASE_URL.rstrip("/")
+    service_headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+    }
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        user_resp = await client.get(
+            f"{base_url}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
+        )
+        if user_resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+        user_id = user_resp.json().get("id")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid user")
+
+        purchase_resp = await client.get(
+            f"{base_url}/rest/v1/purchases",
+            params={"user_id": f"eq.{user_id}", "item_id": f"eq.{item_id}", "select": "id", "limit": "1"},
+            headers=service_headers,
+        )
+        if purchase_resp.status_code == 200 and purchase_resp.json():
+            return user_id
+
+        owner_resp = await client.get(
+            f"{base_url}/rest/v1/posts",
+            params={"id": f"eq.{item_id}", "select": "user_id", "limit": "1"},
+            headers=service_headers,
+        )
+        if owner_resp.status_code == 200:
+            rows = owner_resp.json()
+            if rows and str(rows[0].get("user_id")) == str(user_id):
+                return user_id
+
+    raise HTTPException(status_code=403, detail="Purchase required")
+
+
 @app.get("/api/paid/download")
 async def get_paid_download_url(request: Request, item_id: str, key: str, filename: str = ""):
     try:
@@ -5040,38 +5090,37 @@ async def get_paid_download_url(request: Request, item_id: str, key: str, filena
     if not is_paid_r2_configured():
         return JSONResponse(status_code=503, content={"detail": "Private R2 paid bucket is not configured"})
 
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Sign in required")
-
-    token = auth_header.split(" ", 1)[1].strip()
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        raise HTTPException(status_code=503, detail="Supabase service role not configured")
-
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        user_resp = await client.get(
-            f"{SUPABASE_URL.rstrip('/')}/auth/v1/user",
-            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
-        )
-        if user_resp.status_code != 200:
-            raise HTTPException(status_code=401, detail="Invalid or expired session")
-        user_id = user_resp.json().get("id")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid user")
-
-        purchase_resp = await client.get(
-            f"{SUPABASE_URL.rstrip('/')}/rest/v1/purchases",
-            params={"user_id": f"eq.{user_id}", "item_id": f"eq.{item_id}", "select": "id", "limit": "1"},
-            headers={
-                "apikey": SUPABASE_SERVICE_ROLE_KEY,
-                "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
-            },
-        )
-        if purchase_resp.status_code != 200 or not purchase_resp.json():
-            raise HTTPException(status_code=403, detail="Purchase required")
-
+    await _verify_paid_access(request, item_id)
     url = create_paid_download_url(key=key, expires_seconds=300, download_filename=filename or None)
-    return {"status": "ok", "url": url, "expires_in": 300}
+    return JSONResponse(
+        content={"status": "ok", "url": url, "expires_in": 300},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.get("/api/paid/content/{item_id}")
+async def get_paid_protected_content(request: Request, item_id: str):
+    await _verify_paid_access(request, item_id)
+
+    base_url = SUPABASE_URL.rstrip("/")
+    service_headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+    }
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            f"{base_url}/rest/v1/paid_assets",
+            params={"item_id": f"eq.{item_id}", "select": "content,format,updated_at", "limit": "1"},
+            headers=service_headers,
+        )
+        if resp.status_code != 200 or not resp.json():
+            raise HTTPException(status_code=404, detail="Protected content not found")
+        row = resp.json()[0]
+
+    return JSONResponse(
+        content={"status": "ok", "item_id": item_id, "content": row.get("content"), "format": row.get("format")},
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @app.exception_handler(404)
