@@ -5899,7 +5899,6 @@
             .icon-rail,
             .split-v,
             .split-h,
-            .diag-card,
             .mobile-sheet-handle {
                 display: none !important;
             }
@@ -5933,14 +5932,20 @@
                 background: #0c0d10 !important;
             }
 
-            /* Preview pane */
+            /* Preview pane: compact monitor on top + terminal fills remaining space (except 9:16 reels) */
             .monitor-card {
                 border: none !important;
                 border-radius: 0 !important;
-                background: #0c0d10 !important;
-                height: 100% !important;
+                background: #090a0d !important;
+                flex: 0 0 auto !important;
+                height: auto !important;
                 display: flex !important;
                 flex-direction: column !important;
+            }
+
+            body[data-aspect="9:16"] .monitor-card {
+                flex: 1 1 0 !important;
+                height: 100% !important;
             }
 
             .monitor-head {
@@ -5966,18 +5971,23 @@
             }
 
             .viewport-container {
-                flex: 1 1 0 !important;
+                flex: 0 0 auto !important;
                 min-height: 0 !important;
                 min-width: 0 !important;
                 width: 100% !important;
-                padding: 14px !important;
+                padding: 12px 14px !important;
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
-                justify-content: center !important;
+                justify-content: flex-start !important;
                 overflow: hidden !important;
                 box-sizing: border-box !important;
                 background: #090a0d !important;
+            }
+
+            body[data-aspect="9:16"] .viewport-container {
+                flex: 1 1 0 !important;
+                justify-content: center !important;
             }
 
             .mobile-stage-toggle {
@@ -6022,24 +6032,70 @@
             }
 
             .stage-frame-shell.aspect-1-1 {
-                width: 100% !important;
+                width: min(100%, 44dvh) !important;
                 height: auto !important;
                 aspect-ratio: 1 / 1 !important;
                 max-width: 100% !important;
-                max-height: 100% !important;
+                max-height: 44dvh !important;
                 border-radius: 12px !important;
                 border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            }
+
+            /* Mobile Terminal / Diagnostics Panel below 16:9 & 1:1 preview */
+            body[data-ms-view="preview"] .diag-card {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 0 !important;
+                min-height: 120px !important;
+                margin: 0 !important;
+                border: none !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                border-radius: 0 !important;
+                background: #0a0b0f !important;
+                overflow: hidden !important;
+                padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+            }
+
+            body[data-ms-view="preview"] .diag-card .diag-head {
+                flex-shrink: 0 !important;
+                padding: 6px 12px !important;
+                background: #101116 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+            }
+
+            body[data-ms-view="preview"] .diag-card .diag-body {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                overflow-y: auto !important;
+                padding: 10px 12px !important;
+                font-size: 11.5px !important;
+                line-height: 1.5 !important;
+            }
+
+            body[data-ms-view="preview"] .diag-card .term-input-row {
+                flex-shrink: 0 !important;
+                padding: 7px 12px !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+                background: #0d0e13 !important;
+            }
+
+            body[data-ms-view="preview"][data-aspect="9:16"] .diag-card {
+                display: none !important;
             }
 
             .pro-transport-bar {
                 display: grid !important;
                 grid-template-columns: 1fr auto auto !important;
                 grid-template-rows: auto auto !important;
-                gap: 10px 10px !important;
-                padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+                gap: 8px 10px !important;
+                padding: 8px 12px 10px !important;
                 background: #101116 !important;
                 border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
                 height: auto !important;
+            }
+
+            body[data-aspect="9:16"] .pro-transport-bar {
+                padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
             }
 
             .pro-scrub-wrap {
@@ -9504,6 +9560,7 @@ User request: ${promptText}`;
 
         function setAspectRatio(ratio) {
             state.aspectRatio = ratio;
+            document.body.setAttribute('data-aspect', ratio);
             frameShell.classList.remove('aspect-9-16', 'aspect-1-1');
             if (ratio === '9:16') frameShell.classList.add('aspect-9-16');
             if (ratio === '1:1') frameShell.classList.add('aspect-1-1');
