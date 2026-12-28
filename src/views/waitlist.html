@@ -758,14 +758,14 @@
             <section>
                 <div class="kicker">
                     <span class="status-dot" aria-hidden="true"></span>
-                    <span>Early Access Waitlist</span>
+                    <span>Founding Creators &middot; 100 Spots</span>
                 </div>
-                <h1>Cloud rendering &amp; AI,<br>funded by demand.</h1>
+                <h1>Write on your phone.<br>Render in the cloud.</h1>
                 <p class="lead">
-                    Server-side Manim, LaTeX PDF compilation, and hosted AI turn on once enough creators reserve a spot to cover compute costs.
+                    No Python setup. No 5 GB LaTeX install. No API keys to manage. Reserve a founding spot and lock in early launch pricing the day cloud servers turn on.
                 </p>
 
-                <p class="meta-label">Unlocks at 100 signups</p>
+                <p class="meta-label">Included at launch</p>
                 <div class="feature-list">
                     <div class="feature-row">
                         <span class="feature-icon" aria-hidden="true">
@@ -775,7 +775,7 @@
                         </span>
                         <div>
                             <strong>Cloud Manim &amp; MP4 Rendering</strong>
-                            <span>Render 1080p animation scenes remotely without installing Python, Chrome, or FFmpeg.</span>
+                            <span>Turn scene code into sharp 1080p videos from any browser, even on a phone or Chromebook.</span>
                         </div>
                     </div>
                     <div class="feature-row">
@@ -786,7 +786,7 @@
                         </span>
                         <div>
                             <strong>Cloud LaTeX PDF Compilation</strong>
-                            <span>Compile print-ready KDP textbooks and worksheets straight from any browser.</span>
+                            <span>Export print-ready Amazon KDP textbooks, exam papers, and worksheets in one click.</span>
                         </div>
                     </div>
                     <div class="feature-row">
@@ -796,8 +796,8 @@
                             </svg>
                         </span>
                         <div>
-                            <strong>Hosted AI Assistant</strong>
-                            <span>Draft chapters, TikZ figures, and scene scripts inside the studios with zero API setup.</span>
+                            <strong>Built-in AI Drafting</strong>
+                            <span>Draft chapters, TikZ diagrams, and animation scripts right inside the studio with zero setup.</span>
                         </div>
                     </div>
                 </div>
@@ -860,21 +860,21 @@
                     <span class="field-label">Plan interest</span>
                     <div class="plan-row">
                         <button type="button" class="plan-option active" data-plan="paid">
-                            <strong>Pro plan</strong>
-                            <span>&#8377;299/mo or $9/mo</span>
+                            <strong>Pro (Founding)</strong>
+                            <span>&#8377;299/mo or $9/mo locked in</span>
                         </button>
                         <button type="button" class="plan-option" data-plan="free">
                             <strong>Free tier</strong>
-                            <span>Launch updates only</span>
+                            <span>Notify me on launch day</span>
                         </button>
                     </div>
 
                     <label class="field-label" for="waitlistEmail">Email address</label>
                     <input type="email" id="waitlistEmail" placeholder="you@example.com" required autocomplete="email">
 
-                    <button type="submit" class="submit-btn" id="submitBtn">Join waitlist</button>
+                    <button type="submit" class="submit-btn" id="submitBtn">Reserve my spot</button>
                     <div class="status-err" id="errorMsg" role="alert"></div>
-                    <p class="fineprint">No card required. Update your preferences anytime.</p>
+                    <p class="fineprint">Free to join. No card required. Cancel anytime.</p>
                 </form>
 
                 <div class="success-box" id="successBox" role="status">
@@ -959,10 +959,10 @@
                 updateProgress(data.count, data.goal);
                 document.getElementById('successTitle').textContent = data.already_joined
                     ? 'Preferences updated'
-                    : 'You are on the waitlist';
+                    : 'Spot reserved';
                 document.getElementById('successText').textContent = data.already_joined
-                    ? 'Your saved feature and plan preferences have been updated.'
-                    : 'We will email you before cloud rendering and hosted AI go live.';
+                    ? 'Your saved feature and plan preferences are updated.'
+                    : 'You are in for founding creator pricing. Share your link to help reach 100 faster.';
                 form.style.display = 'none';
                 successBox.classList.add('visible');
             } catch (err) {
@@ -970,7 +970,7 @@
                 errorMsg.classList.add('visible');
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.textContent = 'Join waitlist';
+                submitBtn.textContent = 'Reserve my spot';
             }
         });
 
