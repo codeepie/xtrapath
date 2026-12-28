@@ -65,16 +65,13 @@
         _entitlementsChecked: false,
 
         /**
-         * Cryptographically verifies user entitlements and subscriptions against backend database
-         * Safe Union Merge: Never destructively overwrites client purchases if server response is missing items
+         * Verifies user entitlements and subscriptions against backend database.
+         * Server response is the single source of truth; localStorage is only a display cache.
          */
         async verifyEntitlements(forceRefresh = false) {
             if (this._entitlementsChecked && !forceRefresh) {
                 return { isPro: !!this._verifiedIsPro, purchases: Array.from(this._verifiedPurchasesSet) };
             }
-            // Always read existing local purchases first so nothing is ever lost
-            const localUnlocked = this.getUnlockedPurchases().map(String);
-            localUnlocked.forEach(id => this._verifiedPurchasesSet.add(id));
 
             try {
                 let token = null;
@@ -82,7 +79,14 @@
                     const s = await window.supabaseClient.auth.getSession();
                     token = s?.data?.session?.access_token;
                 }
-                const uid = localStorage.getItem('userId') || localStorage.getItem('user_id') || 'usr_current_user';
+                const uid = localStorage.getItem('userId') || localStorage.getItem('user_id') || '';
+                if (!token && !uid) {
+                    this._verifiedIsPro = false;
+                    this._verifiedPurchasesSet = new Set();
+                    this._entitlementsChecked = true;
+                    return { isPro: false, purchases: [] };
+                }
+
                 const headers = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -91,103 +95,62 @@
                 if (res.ok) {
                     const data = await res.json();
                     if (data && data.success) {
-                        this._verifiedIsPro = !!data.isPro;
-                        const serverItemIds = [];
-
+                        const verifiedSet = new Set();
                         if (Array.isArray(data.purchases)) {
                             data.purchases.forEach(p => {
                                 const pid = p.item_id || p.itemId || p.post_id || p.postId;
-                                if (pid) {
-                                    const sPid = String(pid);
-                                    this._verifiedPurchasesSet.add(sPid);
-                                    if (!serverItemIds.includes(sPid)) {
-                                        serverItemIds.push(sPid);
-                                    }
-                                }
+                                if (pid) verifiedSet.add(String(pid));
                             });
                         }
-                        
-                        // SAFE SET UNION: Never destroy local purchases! Merge server items + local items
-                        const mergedPurchases = Array.from(new Set([...localUnlocked, ...serverItemIds]));
-                        mergedPurchases.forEach(id => this._verifiedPurchasesSet.add(id));
-                        localStorage.setItem('unlockedPurchases', JSON.stringify(mergedPurchases));
 
-                        // Self-healing: if client has verified purchases missing on server, sync them now
-                        const missingOnServer = localUnlocked.filter(id => id && !serverItemIds.includes(id));
-                        if (missingOnServer.length > 0) {
-                            fetch('/api/user/purchases/sync', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ userId: uid, itemIds: missingOnServer })
-                            }).catch(() => {});
-                        }
+                        this._verifiedIsPro = !!data.isPro;
+                        this._verifiedPurchasesSet = verifiedSet;
+                        localStorage.setItem('is_pro', this._verifiedIsPro ? 'true' : 'false');
+                        localStorage.setItem('unlockedPurchases', JSON.stringify(Array.from(verifiedSet)));
 
                         this._entitlementsChecked = true;
-                        return { isPro: this._verifiedIsPro, purchases: Array.from(this._verifiedPurchasesSet) };
+                        return { isPro: this._verifiedIsPro, purchases: Array.from(verifiedSet) };
                     }
                 }
             } catch (err) {
                 console.warn('[PaymentManager] Backend entitlement verification notice:', err);
             }
-            // Fallback: preserve local storage
-            localUnlocked.forEach(id => this._verifiedPurchasesSet.add(String(id)));
-            return { isPro: !!this._verifiedIsPro, purchases: Array.from(this._verifiedPurchasesSet) };
+
+            // Fail closed when verification cannot be confirmed
+            this._verifiedIsPro = false;
+            this._verifiedPurchasesSet = new Set();
+            return { isPro: false, purchases: [] };
         },
 
         /**
-         * Check if an item or creation is unlocked for current user
-         * Zero-Trust Architecture: Prioritizes cryptographically validated server state
+         * Check if an item or creation is unlocked using server-verified entitlements only.
          */
         isItemUnlocked(itemId) {
             if (!itemId) return true;
-            const sId = String(itemId);
-            if (this._verifiedIsPro) return true;
-            if (localStorage.getItem('is_pro') === 'true') return true;
-            if (this._verifiedPurchasesSet.has(sId)) return true;
-
-            // Strict fallback: check stored tokens
-            const unlocked = this.getUnlockedPurchases();
-            return unlocked.includes(sId);
+            if (this._verifiedIsPro === true) return true;
+            return this._verifiedPurchasesSet.has(String(itemId));
         },
 
         /**
-         * Check if user explicitly purchased an item
+         * Check if user explicitly purchased an item using server-verified entitlements only.
          */
         isPurchasedItem(itemId) {
             if (!itemId) return false;
-            const sId = String(itemId);
-            if (this._verifiedPurchasesSet.has(sId)) return true;
-            const unlocked = this.getUnlockedPurchases();
-            return unlocked.includes(sId);
+            return this._verifiedPurchasesSet.has(String(itemId));
         },
 
         /**
-         * Unlock item and store in verified set & client cache & backend SQLite
+         * Record an item unlocked immediately after a server-verified checkout and re-sync entitlements.
          */
         async unlockItem(itemId) {
             if (!itemId) return;
             const sId = String(itemId);
             this._verifiedPurchasesSet.add(sId);
-            const unlocked = this.getUnlockedPurchases().map(String);
-            if (!unlocked.includes(sId)) {
-                unlocked.push(sId);
-                localStorage.setItem('unlockedPurchases', JSON.stringify(unlocked));
-            }
-            const uid = localStorage.getItem('userId') || localStorage.getItem('user_id') || 'usr_current_user';
+            localStorage.setItem('unlockedPurchases', JSON.stringify(Array.from(this._verifiedPurchasesSet)));
             try {
-                const res = await fetch('/api/user/purchases/sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId: uid, itemIds: [sId] })
-                });
-                if (res.ok) {
-                    const syncData = await res.json().catch(() => ({}));
-                    if (syncData && syncData.synced) {
-                        this._verifiedPurchasesSet.add(sId);
-                    }
-                }
+                await this.verifyEntitlements(true);
             } catch (err) {
-                console.warn('[PaymentManager] unlockItem sync notice:', err);
+                console.warn('[PaymentManager] unlockItem refresh notice:', err);
             }
         },
 
