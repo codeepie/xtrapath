@@ -5823,6 +5823,7 @@
             header.topbar .tb-divider,
             header.topbar #btn-import-project,
             header.topbar #btn-export-zip,
+            header.topbar #btn-publish-movie,
             header.topbar #btn-fullscreen,
             header.topbar .center-capsule {
                 display: none !important;
@@ -6356,6 +6357,9 @@
             <span class="tb-divider" aria-hidden="true"></span>
             <button type="button" class="btn-ui" id="btn-fullscreen" title="Fullscreen Theater Mode" aria-label="Fullscreen">
                 <i class="ri-fullscreen-line"></i>
+            </button>
+            <button type="button" class="btn-ui" id="btn-publish-movie" onclick="window.publishMovieProject?.()" title="Publish Movie to XtraPath">
+                <i class="ri-upload-cloud-2-line"></i> <span class="btn-label">Publish</span>
             </button>
             <button type="button" class="btn-ui" id="btn-record-video" title="Render & Download Smooth MP4 (Offline)">
                 <i class="ri-download-2-line"></i> <span class="btn-label">Export MP4</span>
@@ -9487,6 +9491,23 @@ User request: ${promptText}`;
             }
         }
 
+        window.getMovieScenesSnapshot = function () {
+            return SCENE_THREADS;
+        };
+
+        window.applyImportedMovieScenes = function (scenes, aspectRatio) {
+            if (!Array.isArray(scenes) || !scenes.length) return;
+            SCENE_THREADS.length = 0;
+            scenes.forEach(s => SCENE_THREADS.push(s));
+            if (aspectRatio) setAspectRatio(aspectRatio);
+            state.activeSceneIdx = 0;
+            state.activeShotIdx = 0;
+            state.shotElapsed = 0;
+            saveProjectLocal();
+            renderAllUI();
+            selectScene(0, true);
+        };
+
         const importInput = document.getElementById('project-import-input');
         const triggerImport = () => importInput && importInput.click();
         document.getElementById('btn-import-project')?.addEventListener('click', triggerImport);
@@ -10984,6 +11005,10 @@ User request: ${promptText}`;
             </div>
             <div class="ms-sheet-footer">
                 <button type="button" class="ms-sheet-foot-btn"
+                    onclick="window.toggleMsMobileMenu?.(); window.publishMovieProject?.();">
+                    <i class="ri-upload-cloud-2-line"></i>Publish
+                </button>
+                <button type="button" class="ms-sheet-foot-btn"
                     onclick="window.toggleMsMobileMenu?.(); document.getElementById('btn-fullscreen')?.click();">
                     <i class="ri-fullscreen-line"></i>Fullscreen
                 </button>
@@ -11062,6 +11087,10 @@ User request: ${promptText}`;
             });
         })();
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/viewmodel/supabase.js"></script>
+    <script src="../viewmodel/payment_manager.js?v=20261228_paywall_fix1"></script>
+    <script src="../viewmodel/movie_publish.js?v=1"></script>
     <script src="../viewmodel/waitlist_popup.js?v=3"></script>
     <script>
         (function () {

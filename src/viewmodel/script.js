@@ -4768,6 +4768,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                             case 'svg_to_png': editorUrl = '/views/xtraAnim.html?tool=svg_to_png'; break;
                             case 'tikz': editorUrl = '/views/xtraAnim.html?tool=tikz'; break;
                             case 'cartoon_studio': editorUrl = '/views/xtraAnim.html?tool=cartoon_studio'; break;
+                            case 'movie_studio': editorUrl = '/views/movieStudio.html?id=' + encodeURIComponent(post.id); break;
+                            case 'xtragraph': editorUrl = '/xtragraph/?id=' + encodeURIComponent(post.id); break;
                             case 'sound_studio': editorUrl = '/views/xtraAnim.html?tool=sound_studio'; break;
                             case 'rapier': editorUrl = '/views/xtraAnim.html?tool=rapier'; break;
                             default: editorUrl = '/views/xtraAnim.html';
