@@ -5757,6 +5757,43 @@
             color: #eceef2;
         }
 
+        .ms-back-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #9ca3af;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .ms-back-btn:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.09);
+            color: #f4f5f7;
+        }
+
+        .ms-back-sep {
+            width: 1px;
+            height: 18px;
+            background: rgba(255, 255, 255, 0.09);
+            margin: 0 4px 0 2px;
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 960px) {
+            .ms-back-sep {
+                display: none !important;
+            }
+        }
+
         @media (max-width: 960px) {
             html,
             body {
@@ -6279,6 +6316,11 @@
 
     <!-- TOP HEADER (46px Clean Studio Bar) -->
     <header class="topbar">
+        <button type="button" class="ms-back-btn" id="ms-back-btn"
+            onclick="window.goBackFromMovieStudio?.()" title="Back" aria-label="Go Back">
+            <i class="ri-arrow-left-s-line"></i>
+        </button>
+        <span class="ms-back-sep" aria-hidden="true"></span>
         <button type="button" class="ms-mobile-menu-btn" id="ms-mobile-menu-btn"
             onclick="window.toggleMsMobileMenu?.()" title="Menu" aria-label="Open Menu">
             <i class="ri-menu-line"></i>
@@ -10968,6 +11010,13 @@ User request: ${promptText}`;
             }
             if (view === 'code' && window.movieCodeEditor && typeof window.movieCodeEditor.refresh === 'function') {
                 setTimeout(() => window.movieCodeEditor.refresh(), 60);
+            }
+        };
+        window.goBackFromMovieStudio = function () {
+            if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+                window.history.back();
+            } else {
+                window.location.href = '/views/xtraTools.html';
             }
         };
         window.toggleMsMobileMenu = function () {
