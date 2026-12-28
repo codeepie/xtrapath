@@ -5844,10 +5844,10 @@
                 display: flex !important;
                 align-items: center;
                 justify-content: center;
-                height: 40px;
-                padding: 0 10px;
-                background: #111216;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                height: 46px;
+                padding: 0 12px;
+                background: #0e0f13 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
                 flex-shrink: 0;
             }
 
@@ -5855,33 +5855,35 @@
                 display: grid;
                 grid-template-columns: repeat(3, 1fr);
                 width: 100%;
-                max-width: 380px;
-                padding: 2px;
-                border-radius: 7px;
-                background: #18191f;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                max-width: 420px;
+                padding: 3px;
+                border-radius: 9px;
+                background: rgba(255, 255, 255, 0.04);
+                border: 1px solid rgba(255, 255, 255, 0.06);
                 gap: 2px;
             }
 
             .ms-view-tab {
-                height: 26px;
+                height: 30px;
                 border: none;
-                border-radius: 5px;
+                border-radius: 6px;
                 background: transparent;
-                color: #6b7280;
-                font-size: 0.78rem;
+                color: #7c8291;
+                font-size: 0.8rem;
                 font-weight: 500;
+                letter-spacing: -0.005em;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                gap: 5px;
+                gap: 6px;
                 cursor: pointer;
                 transition: background 0.14s ease, color 0.14s ease;
             }
 
             .ms-view-tab.active {
-                background: #22242c;
-                color: #eceef2;
+                background: #20232b;
+                color: #f4f5f7;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
             }
 
             main.workspace-grid {
@@ -5950,9 +5952,9 @@
 
             .monitor-head {
                 justify-content: center !important;
-                padding: 6px 10px !important;
-                background: #101116 !important;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+                padding: 6px 12px !important;
+                background: #0b0c10 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
                 overflow-x: auto !important;
                 scrollbar-width: none !important;
             }
@@ -5966,8 +5968,50 @@
             }
 
             .camera-dock {
+                display: inline-flex !important;
+                align-items: center !important;
                 flex-wrap: nowrap !important;
+                gap: 2px !important;
+                padding: 0 !important;
+                border: none !important;
+                background: transparent !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+            }
+
+            .camera-dock .cam-btn {
+                height: 26px !important;
+                padding: 0 9px !important;
+                border: none !important;
+                border-radius: 6px !important;
+                background: transparent !important;
+                color: #7c8291 !important;
+                font-size: 11.5px !important;
+                font-weight: 500 !important;
+                box-shadow: none !important;
                 gap: 4px !important;
+                white-space: nowrap !important;
+            }
+
+            .camera-dock .cam-btn.active {
+                background: rgba(255, 255, 255, 0.1) !important;
+                color: #f4f5f7 !important;
+                box-shadow: none !important;
+            }
+
+            .camera-dock #btn-pro-guides {
+                margin-left: 6px !important;
+                position: relative !important;
+            }
+
+            .camera-dock #btn-pro-guides::before {
+                content: '';
+                position: absolute;
+                left: -5px;
+                top: 6px;
+                bottom: 6px;
+                width: 1px;
+                background: rgba(255, 255, 255, 0.1);
             }
 
             .viewport-container {
