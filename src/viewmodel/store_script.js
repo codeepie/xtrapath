@@ -255,8 +255,7 @@ function initStore() {
         if (activeFilter === 'all') {
             filteredItems = forSaleItems;
         } else if (activeFilter === 'purchased') {
-            const unlocked = (window.getUnlockedPurchases ? window.getUnlockedPurchases() : []).map(String);
-            filteredItems = allPosts.filter(p => unlocked.includes(String(p.id)) || (window.isPurchasedItem && window.isPurchasedItem(p.id)));
+            filteredItems = allPosts.filter(p => window.PaymentManager ? window.PaymentManager.isPurchasedItem(p.id) : (window.isPurchasedItem && window.isPurchasedItem(p.id)));
         } else {
             filteredItems = forSaleItems.filter(p => {
                 const cat = (p.source?.item_subtype === 'worksheet' || p.item_subtype === 'worksheet') ? 'worksheets' : (categoryMap[p.format] || 'other');
@@ -330,8 +329,7 @@ function initStore() {
             </div>` : '';
 
         const price = post.price || post.source?.price || '29.99';
-        const isPurchased = (window.isPurchasedItem ? window.isPurchasedItem(post.id) : false) || 
-                            ((window.getUnlockedPurchases ? window.getUnlockedPurchases() : []).map(String).includes(String(post.id)));
+        const isPurchased = window.PaymentManager ? window.PaymentManager.isPurchasedItem(post.id) : false;
 
         let buyBtnText = `Buy $${price}`;
         let buyBtnStyle = '';
@@ -411,7 +409,7 @@ function initStore() {
         if (buyBtn) {
             buyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (window.isItemUnlocked && window.isItemUnlocked(post.id)) {
+                if (isOwn || (window.PaymentManager && window.PaymentManager.isItemUnlocked(post.id))) {
                     openItemView();
                 } else if (window.openProductCheckoutModal) {
                     window.openProductCheckoutModal({
@@ -422,14 +420,23 @@ function initStore() {
                     }, () => {
                         openItemView();
                     });
+                } else if (window.PaymentManager && typeof window.PaymentManager.openNativeInPageCheckout === 'function') {
+                    window.PaymentManager.openNativeInPageCheckout({
+                        itemId: post.id,
+                        title: post.title,
+                        priceUSD: price,
+                        format: formatBadge
+                    }, () => {
+                        openItemView();
+                    });
                 } else {
-                    openItemView();
+                    alert('Purchase required to open this item. Please refresh and try again.');
                 }
             });
         }
 
         card.addEventListener('click', () => {
-            if (window.isItemUnlocked && window.isItemUnlocked(post.id)) {
+            if (isOwn || (window.PaymentManager && window.PaymentManager.isItemUnlocked(post.id))) {
                 openItemView();
             } else if (window.openProductCheckoutModal) {
                 window.openProductCheckoutModal({
@@ -440,8 +447,17 @@ function initStore() {
                 }, () => {
                     openItemView();
                 });
+            } else if (window.PaymentManager && typeof window.PaymentManager.openNativeInPageCheckout === 'function') {
+                window.PaymentManager.openNativeInPageCheckout({
+                    itemId: post.id,
+                    title: post.title,
+                    priceUSD: price,
+                    format: formatBadge
+                }, () => {
+                    openItemView();
+                });
             } else {
-                openItemView();
+                alert('Purchase required to open this item. Please refresh and try again.');
             }
         });
 
@@ -504,8 +520,7 @@ function initStore() {
             </button>`;
 
         const price = post.price || post.source?.price || (isAsset ? '19.99' : '49.99');
-        const isPurchased = (window.isPurchasedItem ? window.isPurchasedItem(post.id) : false) || 
-                            ((window.getUnlockedPurchases ? window.getUnlockedPurchases() : []).map(String).includes(String(post.id)));
+        const isPurchased = window.PaymentManager ? window.PaymentManager.isPurchasedItem(post.id) : false;
 
         let buyBtnText = `Buy $${price}`;
         let buyBtnStyle = '';
@@ -571,7 +586,7 @@ function initStore() {
         if (buyBtn) {
             buyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (window.isItemUnlocked && window.isItemUnlocked(post.id)) {
+                if (isOwn || (window.PaymentManager && window.PaymentManager.isItemUnlocked(post.id))) {
                     window.location.href = `/views/courseView.html?id=${post.id}`;
                 } else if (window.openProductCheckoutModal) {
                     window.openProductCheckoutModal({
@@ -582,14 +597,23 @@ function initStore() {
                     }, () => {
                         window.location.href = `/views/courseView.html?id=${post.id}`;
                     });
+                } else if (window.PaymentManager && typeof window.PaymentManager.openNativeInPageCheckout === 'function') {
+                    window.PaymentManager.openNativeInPageCheckout({
+                        itemId: post.id,
+                        title: post.title,
+                        priceUSD: price,
+                        format: isAsset ? 'Asset Pack' : 'Course'
+                    }, () => {
+                        window.location.href = `/views/courseView.html?id=${post.id}`;
+                    });
                 } else {
-                    window.location.href = `/views/courseView.html?id=${post.id}`;
+                    alert('Purchase required to open this item. Please refresh and try again.');
                 }
             });
         }
 
         card.addEventListener('click', () => {
-            if (window.isItemUnlocked && window.isItemUnlocked(post.id)) {
+            if (isOwn || (window.PaymentManager && window.PaymentManager.isItemUnlocked(post.id))) {
                 window.location.href = `/views/courseView.html?id=${post.id}`;
             } else if (window.openProductCheckoutModal) {
                 window.openProductCheckoutModal({
@@ -600,8 +624,17 @@ function initStore() {
                 }, () => {
                     window.location.href = `/views/courseView.html?id=${post.id}`;
                 });
+            } else if (window.PaymentManager && typeof window.PaymentManager.openNativeInPageCheckout === 'function') {
+                window.PaymentManager.openNativeInPageCheckout({
+                    itemId: post.id,
+                    title: post.title,
+                    priceUSD: price,
+                    format: isAsset ? 'Asset Pack' : 'Course'
+                }, () => {
+                    window.location.href = `/views/courseView.html?id=${post.id}`;
+                });
             } else {
-                window.location.href = `/views/courseView.html?id=${post.id}`;
+                alert('Purchase required to open this item. Please refresh and try again.');
             }
         });
         return card;
