@@ -2566,26 +2566,26 @@ async def create_razorpay_order(req: CreateRazorpayOrderRequest):
 @api_router.post("/razorpay/verify-payment")
 async def verify_razorpay_payment(req: VerifyRazorpayPaymentRequest):
     """Verifies Razorpay HMAC SHA256 signature, activates Pro access, and records in ledger."""
-    if not req.razorpay_order_id or not req.razorpay_payment_id:
-        raise HTTPException(status_code=400, detail="Missing Razorpay order or payment ID.")
+    if not req.razorpay_order_id or not req.razorpay_payment_id or not req.razorpay_signature:
+        raise HTTPException(status_code=400, detail="Missing Razorpay order ID, payment ID, or signature.")
 
-    signature_valid = True
-    if RAZORPAY_KEY_SECRET and not req.razorpay_order_id.startswith("order_"):
-        try:
-            msg = f"{req.razorpay_order_id}|{req.razorpay_payment_id}"
-            expected_sig = hmac.new(
-                RAZORPAY_KEY_SECRET.encode("utf-8"),
-                msg.encode("utf-8"),
-                hashlib.sha256
-            ).hexdigest()
-            signature_valid = (expected_sig == req.razorpay_signature)
-        except Exception as e:
-            print(f"[Razorpay Signature Verification Error] {e}")
+    secret = get_server_razorpay_key_secret()
+    if not secret:
+        raise HTTPException(status_code=503, detail="Razorpay secret is not configured on the server.")
 
-    if not signature_valid:
+    msg = f"{req.razorpay_order_id}|{req.razorpay_payment_id}"
+    expected_sig = hmac.new(
+        secret.encode("utf-8"),
+        msg.encode("utf-8"),
+        hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sig, req.razorpay_signature):
         raise HTTPException(status_code=400, detail="Razorpay signature verification failed.")
 
-    user_id = req.userId or "usr_current_user"
+    user_id = (req.userId or "").strip()
+    if not user_id or user_id == "usr_current_user":
+        raise HTTPException(status_code=400, detail="Valid signed-in userId is required.")
+
     await supabase_request("PATCH", f"profiles?id=eq.{user_id}", json_data={"is_pro": True})
 
     for u in _ADMIN_USERS_STORE:
@@ -2596,7 +2596,7 @@ async def verify_razorpay_payment(req: VerifyRazorpayPaymentRequest):
     amount_str = f"₹{req.amount or 999}"
     new_ledger_entry = {
         "id": f"tx_rzp_{uuid.uuid4().hex[:6]}",
-        "date": "2026-08-25 23:35:00",
+        "date": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
         "customer": f"User ({user_id})",
         "item": f"XtraPath Pro Membership ({req.planType or 'Monthly'})",
         "amount": amount_str,
