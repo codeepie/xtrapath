@@ -3897,7 +3897,7 @@
   <script src="../viewmodel/tools_manager.js?v=1"></script>
   <script src="../viewmodel/story_manager.js?v=1"></script>
   <script src="../viewmodel/script.js?v=20260923_followers_fix1"></script>
-  <script src="../viewmodel/waitlist_popup.js?v=1"></script>
+  <script src="../viewmodel/waitlist_popup.js?v=2"></script>
   <script>
     (function () {
       if (!window.XtraWaitlistPopup) return;
@@ -3906,6 +3906,11 @@
       function reclickBypass(btn) {
         btn.dataset.xwlBypass = '1';
         try { btn.click(); } finally { delete btn.dataset.xwlBypass; }
+      }
+
+      function isLocalDev() {
+        const h = window.location.hostname;
+        return h === 'localhost' || h === '127.0.0.1';
       }
 
       function isManimSelected() {
@@ -3919,18 +3924,19 @@
         if (runBtn && runBtn.dataset.xwlBypass !== '1' && isManimSelected()) {
           e.preventDefault();
           e.stopImmediatePropagation();
-          let isAgentOnline = false;
-          if (typeof window.checkLocalAgentStatus === 'function') {
-            try { isAgentOnline = await window.checkLocalAgentStatus(false); } catch (_) {}
-          }
+          const isAgentOnline = await window.XtraWaitlistPopup.isLocalAgentOnline();
           if (isAgentOnline) {
             reclickBypass(runBtn);
             return;
           }
           const opened = await window.XtraWaitlistPopup.open('manim', {
             onLocal: function () {
-              const modal = document.getElementById('localAgentModal');
-              if (modal) modal.style.display = 'flex';
+              if (isLocalDev()) {
+                reclickBypass(runBtn);
+              } else {
+                const modal = document.getElementById('localAgentModal');
+                if (modal) modal.style.display = 'flex';
+              }
             }
           });
           if (!opened) reclickBypass(runBtn);
@@ -3943,6 +3949,18 @@
           e.stopImmediatePropagation();
           const opened = await window.XtraWaitlistPopup.open('ai');
           if (!opened) reclickBypass(aiBtn);
+        }
+      }, true);
+
+      document.addEventListener('keydown', async function (e) {
+        if (e.key !== 'Enter' || e.shiftKey) return;
+        const input = e.target.closest('#aiPromptInput');
+        if (!input) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const opened = await window.XtraWaitlistPopup.open('ai');
+        if (!opened && typeof window.sendAiPrompt === 'function') {
+          window.sendAiPrompt();
         }
       }, true);
     })();

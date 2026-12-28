@@ -217,6 +217,20 @@
         overlayEl.querySelector('#xwlFill').style.width = `${Math.min(100, (c / g) * 100)}%`;
     }
 
+    async function isLocalAgentOnline() {
+        try {
+            const ctrl = new AbortController();
+            const tid = setTimeout(() => ctrl.abort(), 600);
+            const resp = await fetch('http://127.0.0.1:8989/health', { signal: ctrl.signal });
+            clearTimeout(tid);
+            if (!resp.ok) return false;
+            const data = await resp.json().catch(() => ({}));
+            return data.backend !== 'server.py';
+        } catch (_) {
+            return false;
+        }
+    }
+
     window.XtraWaitlistPopup = {
         async open(feature = 'latex', options = {}) {
             const stats = await fetchStats();
@@ -233,5 +247,7 @@
             return true;
         },
         fetchStats,
+        isLocalAgentOnline,
     };
 })();
+
