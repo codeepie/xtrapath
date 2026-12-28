@@ -965,21 +965,57 @@
 
         @media (max-width: 767px) {
             .book-header {
+                display: flex !important;
+                align-items: center !important;
                 padding: 0 10px !important;
+                gap: 8px !important;
+                justify-content: space-between !important;
+            }
+
+            .book-header .header-left {
+                flex: 0 0 auto !important;
                 gap: 6px !important;
             }
 
-            .xtrabook-brand .brand-badge,
-            .book-header .kdp-trim-select {
+            .book-header .header-right {
+                flex: 0 0 auto !important;
+                gap: 6px !important;
+            }
+
+            .xtrabook-brand,
+            .book-header .kdp-trim-select,
+            #localAgentToolbarBtn,
+            #mobilePreviewToggleBtn {
                 display: none !important;
             }
 
             .book-header .book-title-badge {
-                max-width: 150px;
+                position: static !important;
+                transform: none !important;
+                flex: 1 1 0 !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                padding: 4px 10px !important;
+                gap: 6px !important;
+            }
+
+            .book-header .header-title-input {
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                flex: 1 1 0 !important;
+                font-size: 0.86rem !important;
+            }
+
+            .book-header #publishBookBtn {
+                height: 32px !important;
+                padding: 0 12px !important;
+                font-size: 0.78rem !important;
+                display: inline-flex !important;
             }
 
             .book-header #publishBookBtn .btn-label {
-                display: none;
+                display: inline !important;
             }
         }
 
@@ -1277,44 +1313,118 @@
         }
 
         .drawer-chapters-list {
-            padding: 12px 16px;
+            margin: 10px 14px 14px;
+            padding: 0;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            max-height: 50vh;
+            gap: 0;
+            max-height: 52vh;
+            background: var(--xb-bg-elevated, #18191f);
+            border: 1px solid var(--xb-border, rgba(255, 255, 255, 0.08));
+            border-radius: 10px;
         }
 
         .drawer-chapter-item {
+            position: relative;
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.07);
-            border-radius: 12px;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 8px 0 12px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--xb-border, rgba(255, 255, 255, 0.08));
+            border-radius: 0;
             cursor: pointer;
-            transition: all 0.15s ease;
+            transition: background 0.14s ease;
+        }
+
+        .drawer-chapter-item.drawer-subpage {
+            padding-left: 34px;
+            min-height: 40px;
+            background: rgba(255, 255, 255, 0.015);
+        }
+
+        .drawer-chapter-item.drawer-subpage::after {
+            content: '';
+            position: absolute;
+            left: 22px;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .drawer-subpage-arrow {
+            color: var(--xb-text-faint, #6b7280);
+            font-size: 0.85rem;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .drawer-chapter-item.active .drawer-subpage-arrow {
+            color: var(--xb-text-muted, #9ca3af);
+        }
+
+        .drawer-chapter-item:last-child {
+            border-bottom: none;
         }
 
         .drawer-chapter-item:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.04);
         }
 
         .drawer-chapter-item.active {
-            background: rgba(139, 92, 246, 0.15);
-            border-color: rgba(168, 85, 247, 0.5);
+            background: var(--xb-bg-active, #22242c);
+        }
+
+        .drawer-chapter-item.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 6px;
+            bottom: 6px;
+            width: 2px;
+            border-radius: 1px;
+            background: var(--xb-text, #eceef2);
+        }
+
+        .drawer-chap-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .drawer-chap-act {
+            background: transparent;
+            border: none;
+            color: var(--xb-text-faint, #6b7280);
+            font-size: 0.96rem;
+            cursor: pointer;
+            width: 26px;
+            height: 28px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: color 0.14s ease, background 0.14s ease;
+        }
+
+        .drawer-chap-act:hover {
+            color: var(--xb-text, #eceef2);
+            background: rgba(255, 255, 255, 0.08);
         }
 
         .drawer-chap-num {
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.08);
-            color: #d4d4d8;
-            font-size: 0.78rem;
-            font-weight: 700;
+            width: 22px;
+            color: var(--xb-text-faint, #6b7280);
+            font-size: 0.74rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1322,8 +1432,7 @@
         }
 
         .drawer-chapter-item.active .drawer-chap-num {
-            background: #8b5cf6;
-            color: #fff;
+            color: var(--xb-text, #eceef2);
         }
 
         .drawer-chap-info {
@@ -1332,65 +1441,98 @@
         }
 
         .drawer-chap-title {
-            font-size: 0.88rem;
-            font-weight: 600;
-            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--xb-text-muted, #9ca3af);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
+        .drawer-chapter-item.active .drawer-chap-title {
+            color: var(--xb-text, #eceef2);
+        }
+
         .drawer-chap-active-tag {
-            font-size: 0.68rem;
-            font-weight: 700;
-            color: #c084fc;
-            background: rgba(168, 85, 247, 0.2);
-            padding: 2px 7px;
-            border-radius: 9999px;
+            color: var(--xb-text, #eceef2);
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
         }
 
         .drawer-chap-del {
             background: transparent;
             border: none;
-            color: #71717a;
-            font-size: 1.05rem;
+            color: var(--xb-text-faint, #6b7280);
+            font-size: 0.98rem;
             cursor: pointer;
-            padding: 4px;
+            width: 30px;
+            height: 30px;
             border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
-            transition: color 0.15s ease;
+            transition: color 0.14s ease, background 0.14s ease;
         }
 
         .drawer-chap-del:hover {
-            color: #ef4444;
+            color: #f87171;
+            background: rgba(248, 113, 113, 0.1);
         }
 
         .drawer-footer {
-            padding: 14px 16px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(0, 0, 0, 0.2);
+            padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+            border-top: 1px solid var(--xb-border, rgba(255, 255, 255, 0.08));
+            background: var(--xb-bg-chrome, #111216);
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
         }
 
         .btn-add-chapter-drawer {
-            width: 100%;
-            padding: 10px;
-            background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+            height: 38px;
+            padding: 0 14px;
+            background: var(--xb-text, #eceef2);
             border: none;
-            border-radius: 12px;
-            color: #fff;
-            font-weight: 700;
-            font-size: 0.88rem;
+            border-radius: 8px;
+            color: #0c0d10;
+            font-weight: 600;
+            font-size: 0.82rem;
             cursor: pointer;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            transition: opacity 0.2s;
+            gap: 5px;
+            transition: background 0.14s ease;
         }
 
         .btn-add-chapter-drawer:hover {
-            opacity: 0.92;
+            background: #ffffff;
+        }
+
+        .btn-add-subpage-drawer {
+            height: 38px;
+            padding: 0 12px;
+            background: transparent;
+            border: 1px solid var(--xb-border, rgba(255, 255, 255, 0.08));
+            border-radius: 8px;
+            color: var(--xb-text-muted, #9ca3af);
+            font-weight: 500;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .btn-add-subpage-drawer:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--xb-text, #eceef2);
         }
 
         .chapter-title-input {
@@ -1953,6 +2095,191 @@
             box-shadow: 0 4px 14px rgba(16, 185, 129, 0.5);
         }
 
+        .book-header #publishBookBtn:disabled,
+        .book-header #publishBookBtn[disabled] {
+            background: rgba(255, 255, 255, 0.09) !important;
+            color: #cbd5e1 !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            opacity: 0.72 !important;
+            box-shadow: none !important;
+            transform: none !important;
+            cursor: not-allowed !important;
+        }
+
+        .mobile-studio-menu-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .mobile-studio-menu-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .mobile-studio-tools-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding: 14px 16px 8px;
+        }
+
+        .mobile-studio-tool-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.04);
+            color: #f4f4f5;
+            text-align: left;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .mobile-studio-tool-card:hover {
+            background: rgba(139, 92, 246, 0.14);
+            border-color: rgba(139, 92, 246, 0.45);
+        }
+
+        .mobile-studio-tool-card i {
+            font-size: 1.15rem;
+            color: #a78bfa;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .mobile-studio-tool-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .mobile-studio-tool-text strong {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #f8fafc;
+            line-height: 1.2;
+        }
+
+        .mobile-studio-tool-text small {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            line-height: 1.25;
+        }
+
+        .mobile-trim-row {
+            margin: 6px 16px 4px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .mobile-trim-row label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .mobile-trim-row select {
+            background: #0f1320;
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .mobile-drawer-links {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 10px 16px 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: 8px;
+        }
+
+        .mobile-view-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: #0d1018;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .mobile-view-segmented {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            gap: 2px;
+        }
+
+        .mobile-view-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 12px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .mobile-view-tab.active {
+            background: rgba(56, 189, 248, 0.18);
+            color: #e0f2fe;
+            box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+        }
+
+        @media (max-width: 1023px) {
+            .mobile-view-bar {
+                display: flex !important;
+            }
+
+            #mobileChapterPickerBtn,
+            #mobilePreviewToggleBtn,
+            .preview-back-btn {
+                display: none !important;
+            }
+        }
+
+        .mobile-studio-tool-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
         /* --- MOBILE RESPONSIVE STYLES --- */
         .mobile-tabs {
             display: none !important;
@@ -2333,16 +2660,6 @@
                 font-size: 0.78rem !important;
             }
 
-            @media (max-width: 520px) {
-                #publishBookBtn .btn-label {
-                    display: none;
-                }
-
-                #publishBookBtn {
-                    padding: 0 8px !important;
-                }
-            }
-
             .kdp-trim-select {
                 height: 30px !important;
                 padding: 0 24px 0 10px !important;
@@ -2354,6 +2671,34 @@
             .header-title-input {
                 font-size: 0.80rem !important;
                 padding: 0 !important;
+            }
+
+            .pdf-panel-bar {
+                padding: 6px 10px !important;
+                gap: 6px !important;
+            }
+
+            .preview-back-btn {
+                padding: 4px 10px !important;
+                font-size: 0.74rem !important;
+                height: 28px !important;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .dock-actions-left,
+            .dock-actions-right {
+                gap: 4px !important;
+            }
+
+            .editor-mode-slider .slider-option {
+                padding: 4px 8px !important;
+                font-size: 0.74rem !important;
+            }
+
+            .dock-run-btn {
+                padding: 4px 10px !important;
+                font-size: 0.75rem !important;
             }
         }
 
@@ -3423,13 +3768,14 @@
                 padding: 3px 8px !important;
                 gap: 5px !important;
                 border-radius: 9999px !important;
-                max-width: min(190px, calc(100vw - 145px)) !important;
+                min-width: 0 !important;
+                max-width: none !important;
             }
 
             .header-title-input {
                 font-size: 0.74rem !important;
-                max-width: min(130px, calc(100vw - 180px)) !important;
-                min-width: 40px !important;
+                min-width: 0 !important;
+                max-width: none !important;
             }
 
             .kdp-trim-select {
@@ -4005,6 +4351,754 @@
             color: #c4b5fd;
             white-space: nowrap;
         }
+
+        /* Unified editorial dark system */
+        :root {
+            --xb-bg-canvas: #0c0d10;
+            --xb-bg-chrome: #111216;
+            --xb-bg-elevated: #18191f;
+            --xb-bg-active: #22242c;
+            --xb-border: rgba(255, 255, 255, 0.08);
+            --xb-border-strong: rgba(255, 255, 255, 0.14);
+            --xb-text: #eceef2;
+            --xb-text-muted: #9ca3af;
+            --xb-text-faint: #6b7280;
+            --xb-radius: 6px;
+        }
+
+        html,
+        body,
+        .book-workspace,
+        #view-editor,
+        .pdf-panel,
+        .pdf-container {
+            background-color: var(--xb-bg-canvas) !important;
+        }
+
+        .app-container > .sidebar.glass-panel {
+            background: var(--xb-bg-chrome) !important;
+            border-right: 1px solid var(--xb-border) !important;
+        }
+
+        .book-header {
+            height: 50px !important;
+            background: var(--xb-bg-chrome) !important;
+            border-bottom: 1px solid var(--xb-border) !important;
+        }
+
+        .xtrabook-brand {
+            color: var(--xb-text) !important;
+            font-weight: 600 !important;
+            font-size: 0.94rem !important;
+            letter-spacing: -0.015em !important;
+        }
+
+        .xtrabook-brand .brand-badge {
+            display: none !important;
+        }
+
+        .book-header .book-title-badge {
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            border-radius: var(--xb-radius) !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            padding: 4px 8px !important;
+            gap: 7px !important;
+        }
+
+        .book-header .book-title-badge:hover {
+            background: rgba(255, 255, 255, 0.04) !important;
+            border-color: var(--xb-border) !important;
+            box-shadow: none !important;
+        }
+
+        .book-header .book-title-badge:focus-within {
+            background: var(--xb-bg-elevated) !important;
+            border-color: var(--xb-border-strong) !important;
+            box-shadow: none !important;
+        }
+
+        .book-header .book-title-badge .book-icon {
+            color: var(--xb-text-faint) !important;
+            font-size: 0.92rem !important;
+        }
+
+        .book-header .header-title-input {
+            color: var(--xb-text) !important;
+            font-weight: 500 !important;
+            font-size: 0.88rem !important;
+        }
+
+        .book-status-dot {
+            width: 6px !important;
+            height: 6px !important;
+            background: #22c55e !important;
+            box-shadow: none !important;
+        }
+
+        .book-header .kdp-trim-select {
+            height: 30px !important;
+            border-radius: var(--xb-radius) !important;
+            background: var(--xb-bg-elevated) !important;
+            border: 1px solid var(--xb-border) !important;
+            color: var(--xb-text) !important;
+            font-size: 0.78rem !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+
+        #localAgentToolbarBtn {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: var(--xb-radius) !important;
+            color: var(--xb-text-muted) !important;
+            background: transparent !important;
+            border: 1px solid transparent !important;
+        }
+
+        #localAgentToolbarBtn:hover {
+            color: var(--xb-text) !important;
+            background: rgba(255, 255, 255, 0.05) !important;
+            border-color: var(--xb-border) !important;
+        }
+
+        #agentToolbarStatusDot {
+            width: 6px !important;
+            height: 6px !important;
+            top: 4px !important;
+            right: 4px !important;
+            border: 1.5px solid var(--xb-bg-chrome) !important;
+            box-shadow: none !important;
+        }
+
+        .book-header .btn-primary,
+        .book-header #publishBookBtn {
+            height: 30px !important;
+            padding: 0 12px !important;
+            border-radius: var(--xb-radius) !important;
+            background: var(--xb-text) !important;
+            color: #0c0d10 !important;
+            border: 1px solid transparent !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+        }
+
+        .book-header .btn-primary:hover,
+        .book-header #publishBookBtn:hover {
+            background: #ffffff !important;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        .book-header #publishBookBtn:disabled,
+        .book-header #publishBookBtn[disabled] {
+            background: transparent !important;
+            color: var(--xb-text-faint) !important;
+            border: 1px solid var(--xb-border) !important;
+            opacity: 1 !important;
+            box-shadow: none !important;
+        }
+
+        .mobile-studio-menu-btn {
+            width: 32px !important;
+            height: 32px !important;
+            border-radius: var(--xb-radius) !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            color: var(--xb-text-muted) !important;
+            font-size: 1.15rem !important;
+        }
+
+        .mobile-studio-menu-btn:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: var(--xb-text) !important;
+            border-color: transparent !important;
+        }
+
+        /* Aligned 40px column headers across desktop panes */
+        .chapter-sidebar {
+            width: 248px !important;
+            min-width: 248px !important;
+            max-width: 248px !important;
+            background: var(--xb-bg-chrome) !important;
+            border-right: 1px solid var(--xb-border) !important;
+        }
+
+        .chapter-sidebar > div:first-child {
+            height: 40px !important;
+            padding: 0 12px 0 14px !important;
+            box-sizing: border-box !important;
+            border-bottom: 1px solid var(--xb-border) !important;
+        }
+
+        .chapter-sidebar > div:first-child span {
+            font-size: 0.7rem !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.06em !important;
+            color: var(--xb-text-faint) !important;
+        }
+
+        .chapter-sidebar .chapter-list {
+            padding: 8px !important;
+            gap: 2px !important;
+        }
+
+        .chapter-sidebar .chapter-item {
+            position: relative !important;
+            padding: 7px 8px 7px 11px !important;
+            border-radius: var(--xb-radius) !important;
+            font-size: 0.82rem !important;
+            color: var(--xb-text-muted) !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .chapter-sidebar .chapter-item:hover {
+            background: rgba(255, 255, 255, 0.04) !important;
+            color: var(--xb-text) !important;
+        }
+
+        .chapter-sidebar .chapter-item.active {
+            background: var(--xb-bg-active) !important;
+            color: var(--xb-text) !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+
+        .chapter-sidebar .chapter-item.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 6px;
+            bottom: 6px;
+            width: 2px;
+            border-radius: 1px;
+            background: var(--xb-text);
+        }
+
+        .chapter-sidebar .chapter-item.chapter-subpage {
+            margin-left: 16px !important;
+            padding-left: 10px !important;
+            border-left: none !important;
+            border-radius: var(--xb-radius) !important;
+            color: var(--xb-text-muted) !important;
+        }
+
+        .chapter-sidebar .chapter-item.chapter-subpage.active {
+            color: var(--xb-text) !important;
+        }
+
+        .chapter-sidebar .chapter-item .add-subpage-btn,
+        .chapter-sidebar .chapter-item .delete-chapter-btn {
+            opacity: 0 !important;
+            width: 0 !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            pointer-events: none !important;
+            transition: opacity 0.14s ease, width 0.14s ease !important;
+        }
+
+        .chapter-sidebar .chapter-item:hover .add-subpage-btn,
+        .chapter-sidebar .chapter-item:focus-within .add-subpage-btn,
+        .chapter-sidebar .chapter-item:hover .delete-chapter-btn,
+        .chapter-sidebar .chapter-item:focus-within .delete-chapter-btn {
+            opacity: 1 !important;
+            width: 20px !important;
+            min-width: 20px !important;
+            pointer-events: auto !important;
+        }
+
+        .chapter-sidebar .add-subpage-btn:hover {
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: var(--xb-text) !important;
+        }
+
+        #toggleChaptersBtn {
+            background: transparent !important;
+            border-color: transparent !important;
+            color: var(--xb-text-faint) !important;
+        }
+
+        #toggleChaptersBtn:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: var(--xb-text) !important;
+        }
+
+        .chapter-sidebar .add-chapter-btn {
+            margin: 4px 8px 6px !important;
+            padding: 7px 10px !important;
+            border-radius: var(--xb-radius) !important;
+            border: 1px solid var(--xb-border) !important;
+            background: transparent !important;
+            color: var(--xb-text-muted) !important;
+            font-size: 0.78rem !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+
+        .chapter-sidebar .add-chapter-btn:hover {
+            background: rgba(255, 255, 255, 0.05) !important;
+            border-color: var(--xb-border-strong) !important;
+            color: var(--xb-text) !important;
+        }
+
+        .chapter-header-bar {
+            height: 40px !important;
+            padding: 0 14px !important;
+            background: var(--xb-bg-chrome) !important;
+            border-bottom: 1px solid var(--xb-border) !important;
+        }
+
+        .chapter-header-bar .chapter-title-input {
+            font-size: 0.86rem !important;
+            font-weight: 500 !important;
+            color: var(--xb-text) !important;
+            letter-spacing: -0.01em !important;
+        }
+
+        .chapter-header-bar > button[title*="Find"] {
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            color: var(--xb-text-faint) !important;
+            border-radius: var(--xb-radius) !important;
+        }
+
+        .chapter-header-bar > button[title*="Find"]:hover {
+            background: rgba(255, 255, 255, 0.05) !important;
+            color: var(--xb-text) !important;
+        }
+
+        .pdf-panel {
+            background-image: none !important;
+            background-color: var(--xb-bg-canvas) !important;
+            border-left: 1px solid var(--xb-border) !important;
+        }
+
+        .pdf-panel-bar {
+            height: 40px !important;
+            min-height: 40px !important;
+            padding: 0 14px !important;
+            background: var(--xb-bg-chrome) !important;
+            border-bottom: 1px solid var(--xb-border) !important;
+        }
+
+        .pdf-panel-bar span,
+        .pdf-panel-bar i.ri-eye-line {
+            color: var(--xb-text-faint) !important;
+            font-weight: 600 !important;
+        }
+
+        #view-editor {
+            border-right: 1px solid var(--xb-border) !important;
+        }
+
+        /* Flush 48px editor toolbar replacing floating pill bubble */
+        .chat-editor-dock {
+            padding: 0 !important;
+            background: var(--xb-bg-chrome) !important;
+            border-top: 1px solid var(--xb-border) !important;
+        }
+
+        .chat-editor-box {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+            gap: 8px !important;
+        }
+
+        .chat-editor-box:focus-within {
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+
+        .chat-editor-box:has(#dockManualActions:not([style*="none"])) #aiAttachToolsBtn {
+            display: none !important;
+        }
+
+        .editor-mode-slider {
+            height: 30px !important;
+            width: 126px !important;
+            padding: 2px !important;
+            border-radius: var(--xb-radius) !important;
+            background: var(--xb-bg-elevated) !important;
+            border: 1px solid var(--xb-border) !important;
+            box-shadow: none !important;
+        }
+
+        .editor-mode-slider.is-ai {
+            background: var(--xb-bg-elevated) !important;
+            border-color: var(--xb-border-strong) !important;
+            box-shadow: none !important;
+        }
+
+        .editor-mode-slider .slider-thumb {
+            top: 2px !important;
+            bottom: 2px !important;
+            left: 2px !important;
+            width: calc(50% - 2px) !important;
+            border-radius: 4px !important;
+            background: var(--xb-bg-active) !important;
+            box-shadow: none !important;
+        }
+
+        .editor-mode-slider.is-ai .slider-thumb {
+            background: var(--xb-bg-active) !important;
+            box-shadow: none !important;
+        }
+
+        .editor-mode-slider .slider-option {
+            font-size: 0.76rem !important;
+            font-weight: 500 !important;
+            color: var(--xb-text-faint) !important;
+        }
+
+        .editor-mode-slider .slider-option.active {
+            color: var(--xb-text) !important;
+        }
+
+        .editor-mode-slider .slider-option i {
+            font-size: 0.85rem !important;
+            color: inherit !important;
+        }
+
+        .dock-tool-btn {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: var(--xb-radius) !important;
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            color: var(--xb-text-muted) !important;
+            box-shadow: none !important;
+        }
+
+        .dock-tool-btn:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: var(--xb-border) !important;
+            color: var(--xb-text) !important;
+            transform: none !important;
+        }
+
+        .dock-run-btn {
+            height: 30px !important;
+            padding: 0 12px !important;
+            border-radius: var(--xb-radius) !important;
+            background: var(--xb-text) !important;
+            color: #0c0d10 !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+
+        .dock-run-btn:hover {
+            background: #ffffff !important;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        .paper-sheet {
+            border-radius: 3px !important;
+            box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+        }
+
+        .chapter-sidebar .chapter-item span {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .sidebar .rail-new-badge,
+        .xtrabook-rail-profile {
+            border-color: var(--xb-border-strong) !important;
+            background: var(--xb-bg-elevated) !important;
+            color: var(--xb-text-muted) !important;
+            box-shadow: none !important;
+        }
+
+        .xtrabook-rail-profile:hover,
+        .sidebar .rail-new-btn:hover .rail-new-badge {
+            color: var(--xb-text) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+        }
+
+        .paper-formula-card {
+            font-style: normal !important;
+            font-family: Georgia, "Times New Roman", serif !important;
+            font-size: 0.84rem !important;
+            color: #1e293b !important;
+            background: #f8fafc !important;
+            border: 1px solid rgba(15, 23, 42, 0.08) !important;
+            box-shadow: none !important;
+            white-space: nowrap !important;
+            overflow-x: auto !important;
+        }
+
+        .paper-mockup-hint {
+            background: transparent !important;
+            border: none !important;
+            color: var(--xb-text-faint) !important;
+            font-size: 0.72rem !important;
+            padding: 0 !important;
+        }
+
+        /* Mobile and tablet 2-bar shell */
+        .mobile-view-bar {
+            display: none;
+            height: 40px;
+            padding: 0 10px;
+            background: var(--xb-bg-chrome);
+            border-bottom: 1px solid var(--xb-border);
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .mobile-view-chapter-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            padding: 0 8px;
+            border-radius: var(--xb-radius);
+            border: 1px solid var(--xb-border);
+            background: var(--xb-bg-elevated);
+            color: var(--xb-text);
+            font-size: 0.76rem;
+            font-weight: 500;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .mobile-view-segmented {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px;
+            border-radius: var(--xb-radius);
+            background: var(--xb-bg-elevated);
+            border: 1px solid var(--xb-border);
+            gap: 2px;
+        }
+
+        .mobile-view-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 24px;
+            padding: 0 11px;
+            border: none;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--xb-text-faint);
+            font-size: 0.76rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: none !important;
+        }
+
+        .mobile-view-tab.active {
+            background: var(--xb-bg-active) !important;
+            color: var(--xb-text) !important;
+            box-shadow: none !important;
+        }
+
+        /* Grouped list sheet replacing card grid */
+        .mobile-chapters-drawer-content {
+            background: var(--xb-bg-chrome) !important;
+            border: 1px solid var(--xb-border) !important;
+            border-top-left-radius: 16px !important;
+            border-top-right-radius: 16px !important;
+            box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.75) !important;
+        }
+
+        .sheet-grabber {
+            width: 34px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            margin: 8px auto 2px;
+        }
+
+        .sheet-body {
+            padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+            overflow-y: auto;
+            max-height: 75dvh;
+        }
+
+        .app-icon-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px 8px;
+            padding: 6px 2px 18px;
+        }
+
+        .app-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 0;
+            border: none;
+            background: transparent;
+            color: var(--xb-text);
+            text-decoration: none;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .app-tile-icon {
+            position: relative;
+            width: 54px;
+            height: 54px;
+            border-radius: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--xb-bg-elevated);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            color: #e5e7eb;
+            font-size: 1.35rem;
+            transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .app-tile:hover .app-tile-icon {
+            background: var(--xb-bg-active);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+
+        .app-tile:active .app-tile-icon {
+            transform: scale(0.92);
+        }
+
+        .app-tile-label {
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: var(--xb-text-muted);
+            line-height: 1.15;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .app-tile-dot {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            border: 2px solid var(--xb-bg-elevated);
+        }
+
+        .app-tile-dot.online {
+            background: #22c55e;
+        }
+
+        .sheet-trim-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 44px;
+            padding: 0 12px;
+            border-radius: 10px;
+            background: var(--xb-bg-elevated);
+            border: 1px solid var(--xb-border);
+            margin-bottom: 10px;
+        }
+
+        .sheet-trim-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--xb-text);
+        }
+
+        .sheet-trim-label i {
+            color: var(--xb-text-muted);
+            font-size: 1rem;
+        }
+
+        .sheet-footer-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .sheet-footer-link {
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--xb-border);
+            background: transparent;
+            color: var(--xb-text-muted);
+            font-size: 0.8rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .sheet-footer-link:hover,
+        .sheet-footer-link:active {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--xb-text);
+        }
+
+        .sheet-trim-select {
+            background: transparent;
+            border: none;
+            color: var(--xb-text-muted);
+            font-size: 0.8rem;
+            font-weight: 500;
+            text-align: right;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .sheet-trim-select option {
+            background: #18191f;
+            color: #eceef2;
+        }
+
+        @media (max-width: 1023px) {
+            .mobile-view-bar {
+                display: flex !important;
+            }
+
+            .chapter-header-bar {
+                height: 36px !important;
+                padding: 0 12px !important;
+                background: var(--xb-bg-canvas) !important;
+            }
+
+            .chapter-header-bar .chapter-title-input {
+                font-size: 0.8rem !important;
+                color: var(--xb-text-muted) !important;
+            }
+
+            .pdf-panel-bar:not(:has(.xb-pdf-pager[style*="flex"])):not(:has(#previewDownloadPdfBtn[style*="inline-flex"])):not(:has(#pdfExportTexBtn[style*="inline-flex"])) {
+                display: none !important;
+            }
+
+            #mobileChapterPickerBtn,
+            #mobilePreviewToggleBtn,
+            .preview-back-btn,
+            #localAgentToolbarBtn {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 
@@ -4092,8 +5186,13 @@
             <div class="book-workspace" style="flex-direction: column;">
 
                 <header class="book-header">
-                    <!-- Left: Brand -->
+                    <!-- Left: Brand & Mobile Studio Menu -->
                     <div class="header-left">
+                        <button type="button" id="mobileStudioMenuBtn" class="mobile-only mobile-studio-menu-btn"
+                            onclick="window.toggleMobileStudioTools?.()" title="Menu & Tools"
+                            aria-label="Open Menu and Tools">
+                            <i class="ri-menu-line"></i>
+                        </button>
                         <a href="/views/explore.html" class="xtrabook-brand" title="XtraBook Studio"
                             style="border-right: 0; padding-right: 0;">
                             <span>XtraBook</span>
@@ -4133,6 +5232,11 @@
                         </button>
 
                         <button id="renderBtn" style="display: none;" aria-hidden="true"></button>
+                        <button type="button" id="mobilePreviewToggleBtn" class="mobile-only mobile-preview-pill"
+                            onclick="window.toggleMobilePreview?.()" title="Toggle PDF Preview"
+                            aria-label="Toggle PDF Preview">
+                            <i class="ri-file-pdf-2-line"></i> <span id="mobilePreviewPillText">Preview</span>
+                        </button>
                         <!-- Enabled only after successful compilation -->
                         <button id="publishBookBtn" class="btn-primary" disabled
                             title="Please compile your document first to enable publishing">
@@ -4141,7 +5245,27 @@
                     </div>
                 </header>
 
-                <!-- Mobile Tabs (Hidden per user request: full-screen editor on mobile) -->
+                <!-- Smart Mobile/Tablet View Bar -->
+                <div class="mobile-view-bar" id="mobileViewBar" role="navigation" aria-label="Workspace View">
+                    <button type="button" class="mobile-view-chapter-btn" id="mobileViewBarChapterBtn"
+                        onclick="if(window.toggleMobileChaptersDrawer) window.toggleMobileChaptersDrawer();"
+                        title="Switch or add chapters">
+                        <span id="mobileViewBarChapterLabel">Ch 1</span>
+                        <i class="ri-arrow-down-s-line" style="font-size: 0.85rem; opacity: 0.65;"></i>
+                    </button>
+                    <div class="mobile-view-segmented" role="tablist" aria-label="Editor or Preview">
+                        <button type="button" class="mobile-view-tab active" id="mobileTabWrite" role="tab"
+                            aria-selected="true" onclick="window.switchBookTab?.('editor')">
+                            <span>Write</span>
+                        </button>
+                        <button type="button" class="mobile-view-tab" id="mobileTabPreview" role="tab"
+                            aria-selected="false" onclick="window.switchBookTab?.('preview')">
+                            <span>Preview</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mobile Tabs (Legacy hidden hooks kept for compatibility) -->
                 <div class="mobile-tabs" style="display: none !important;" aria-hidden="true">
                     <button id="tab-editor" onclick="switchBookTab('editor')"
                         style="display: none !important;">Editor</button>
@@ -4457,8 +5581,7 @@
                                         <span class="paper-ghost-line" style="width: 84%;"></span>
                                     </div>
                                     <div class="paper-formula-card">
-                                        $$ \oint_{\mathbf{C}} \mathbf{F} \cdot d\mathbf{r} = \iint_{S} (\nabla \times
-                                        \mathbf{F}) \cdot \hat{\mathbf{n}}\, dS $$
+                                        &#x222E;<sub>C</sub> <strong>F</strong> &middot; d<strong>r</strong> &nbsp;=&nbsp; &#x222C;<sub>S</sub> (&nabla; &times; <strong>F</strong>) &middot; <strong>n&#x0302;</strong> &thinsp;d<em>S</em>
                                     </div>
                                     <div class="paper-ghost-p">
                                         <span class="paper-ghost-line" style="width: 100%;"></span>
@@ -4466,10 +5589,10 @@
                                         <span class="paper-ghost-line" style="width: 68%;"></span>
                                     </div>
                                 </div>
-                                <div class="paper-page-folio">— 1 —</div>
+                                <div class="paper-page-folio">&mdash; 1 &mdash;</div>
                             </div>
                             <div class="paper-mockup-hint">
-                                <i class="ri-sparkling-fill"></i> Render PDF to compile full book
+                                Compile to render PDF preview
                             </div>
                         </div>
                     </div>
@@ -4962,8 +6085,15 @@
                     toggleBtn.classList.remove('active');
                     toggleBtn.innerHTML = '<i class="ri-file-pdf-2-line"></i> <span id="mobilePreviewPillText">Preview</span>';
                 }
+                const tabW = document.getElementById('mobileTabWrite');
+                const tabP = document.getElementById('mobileTabPreview');
+                if (tabW) { tabW.classList.add('active'); tabW.setAttribute('aria-selected', 'true'); }
+                if (tabP) { tabP.classList.remove('active'); tabP.setAttribute('aria-selected', 'false'); }
                 if (window.codeMirrorEditor) {
-                    setTimeout(() => window.codeMirrorEditor.refresh(), 50);
+                    setTimeout(() => {
+                        window.codeMirrorEditor.setOption('lineWrapping', window.innerWidth < 768);
+                        window.codeMirrorEditor.refresh();
+                    }, 50);
                 }
             } else {
                 if (editorView) {
@@ -4978,6 +6108,10 @@
                     toggleBtn.classList.add('active');
                     toggleBtn.innerHTML = '<i class="ri-code-s-slash-line"></i> <span id="mobilePreviewPillText">Editor</span>';
                 }
+                const tabW = document.getElementById('mobileTabWrite');
+                const tabP = document.getElementById('mobileTabPreview');
+                if (tabW) { tabW.classList.remove('active'); tabW.setAttribute('aria-selected', 'false'); }
+                if (tabP) { tabP.classList.add('active'); tabP.setAttribute('aria-selected', 'true'); }
             }
         }
 
@@ -5010,6 +6144,7 @@
                 }
             }
             if (window.codeMirrorEditor) {
+                window.codeMirrorEditor.setOption('lineWrapping', window.innerWidth < 768);
                 window.codeMirrorEditor.refresh();
             }
             const promptInput = document.getElementById('aiPromptInput');
@@ -5075,30 +6210,153 @@
     <div id="mobileChaptersDrawer" class="mobile-chapters-drawer-overlay" style="display: none;"
         onclick="if(event.target===this) window.toggleMobileChaptersDrawer();">
         <div class="mobile-chapters-drawer-content">
-            <div class="drawer-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <i class="ri-book-read-line" style="color: #a855f7; font-size: 1.2rem;"></i>
-                    <span style="font-weight: 700; font-size: 1rem; color: #fff;">Book Chapters</span>
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="drawer-header" style="padding: 8px 16px 12px;">
+                <div style="display: flex; align-items: baseline; gap: 8px;">
+                    <span style="font-weight: 600; font-size: 0.94rem; color: #eceef2;">Chapters</span>
                     <span id="mobileDrawerCountBadge"
-                        style="font-size: 0.72rem; font-weight: 700; background: rgba(168, 85, 247, 0.2); color: #c084fc; padding: 2px 7px; border-radius: 9999px;">3</span>
+                        style="font-size: 0.76rem; font-weight: 500; color: #6b7280; font-variant-numeric: tabular-nums;">3</span>
                 </div>
-                <button type="button" class="drawer-close-btn" onclick="window.toggleMobileChaptersDrawer();">
+                <button type="button" class="drawer-close-btn" onclick="window.toggleMobileChaptersDrawer();"
+                    aria-label="Close Chapters">
                     <i class="ri-close-line"></i>
                 </button>
             </div>
 
-            <div id="mobileDrawerChaptersList" class="drawer-chapters-list">
-                <!-- Dynamically populated by renderMobileChaptersDrawer -->
-            </div>
+            <div id="mobileDrawerChaptersList" class="drawer-chapters-list"></div>
 
             <div class="drawer-footer">
                 <button type="button" class="btn-add-chapter-drawer"
                     onclick="if(window.addChapter){ window.addChapter(); window.toggleMobileChaptersDrawer(); }">
-                    <i class="ri-add-line"></i> Add New Chapter
+                    <i class="ri-add-line"></i> Add chapter
+                </button>
+                <button type="button" class="btn-add-subpage-drawer"
+                    onclick="if(window.addSubpage){ window.addSubpage(); window.toggleMobileChaptersDrawer(); }">
+                    <i class="ri-add-line"></i> Sub-page
                 </button>
             </div>
         </div>
     </div>
+
+    <!-- Mobile Studio Tools Sheet -->
+    <div id="mobileStudioToolsOverlay" class="mobile-chapters-drawer-overlay" style="display: none;"
+        onclick="if(event.target===this) window.toggleMobileStudioTools?.();">
+        <div class="mobile-chapters-drawer-content">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="drawer-header" style="padding: 8px 16px 12px;">
+                <span style="font-weight: 600; font-size: 0.92rem; color: #eceef2;">Menu</span>
+                <button type="button" class="drawer-close-btn" onclick="window.toggleMobileStudioTools?.();"
+                    aria-label="Close Menu">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="sheet-body">
+                <div class="app-icon-grid" role="menu" aria-label="XtraBook Tools">
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookLibrary?.(true);">
+                        <span class="app-tile-icon"><i class="ri-add-line"></i></span>
+                        <span class="app-tile-label">New</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookLibrary?.(false);">
+                        <span class="app-tile-icon"><i class="ri-file-text-line"></i></span>
+                        <span class="app-tile-label">Drafts</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookTemplates?.();">
+                        <span class="app-tile-icon"><i class="ri-stack-line"></i></span>
+                        <span class="app-tile-label">Templates</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookImprove?.();">
+                        <span class="app-tile-icon"><i class="ri-sparkling-line"></i></span>
+                        <span class="app-tile-label">Improve</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookAssets?.();">
+                        <span class="app-tile-icon"><i class="ri-image-2-line"></i></span>
+                        <span class="app-tile-label">Assets</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookSearch?.();">
+                        <span class="app-tile-icon"><i class="ri-search-2-line"></i></span>
+                        <span class="app-tile-label">Find</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem"
+                        onclick="window.toggleMobileStudioTools?.(); window.openXtraBookSettings?.();">
+                        <span class="app-tile-icon"><i class="ri-settings-3-line"></i></span>
+                        <span class="app-tile-label">Setup</span>
+                    </button>
+                    <button type="button" class="app-tile" role="menuitem" id="mobileCompilerTile"
+                        onclick="window.toggleMobileStudioTools?.(); if(typeof window.openLocalAgentModal==='function') window.openLocalAgentModal(); else { const m=document.getElementById('localAgentModal'); if(m) m.style.display='flex'; }">
+                        <span class="app-tile-icon">
+                            <i class="ri-terminal-box-line"></i>
+                            <span id="mobileAgentStatusDot" class="app-tile-dot" aria-hidden="true"></span>
+                        </span>
+                        <span class="app-tile-label">Compiler</span>
+                    </button>
+                </div>
+
+                <label class="sheet-trim-bar" for="mobileTrimSizeSelect">
+                    <span class="sheet-trim-label"><i class="ri-ruler-2-line"></i>Trim size</span>
+                    <select id="mobileTrimSizeSelect" class="sheet-trim-select"
+                        onchange="const d=document.getElementById('bookTrimSize'); if(d){ d.value=this.value; d.dispatchEvent(new Event('change',{bubbles:true})); }">
+                        <option value="6x9">6&quot;&times;9&quot; KDP</option>
+                        <option value="8.5x11">8.5&quot;&times;11&quot; Workbook</option>
+                        <option value="8.5x11-bleed">8.5&quot;&times;11&quot; Bleed</option>
+                        <option value="5.5x8.5">5.5&quot;&times;8.5&quot; Pocket</option>
+                        <option value="7x10">7&quot;&times;10&quot; Manual</option>
+                    </select>
+                </label>
+
+                <div class="sheet-footer-row">
+                    <a href="/views/explore.html" class="sheet-footer-link">
+                        <i class="ri-compass-3-line"></i>Explore
+                    </a>
+                    <a href="/views/profile.html" class="sheet-footer-link">
+                        <i class="ri-user-3-line"></i>Profile
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.toggleMobileStudioTools = function () {
+            const overlay = document.getElementById('mobileStudioToolsOverlay');
+            if (!overlay) return;
+            const isOpen = overlay.style.display === 'flex';
+            if (!isOpen) {
+                const deskTrim = document.getElementById('bookTrimSize');
+                const mobTrim = document.getElementById('mobileTrimSizeSelect');
+                if (deskTrim && mobTrim) mobTrim.value = deskTrim.value;
+                const dot = document.getElementById('agentToolbarStatusDot');
+                const mobDot = document.getElementById('mobileAgentStatusDot');
+                const compilerTile = document.getElementById('mobileCompilerTile');
+                if (dot) {
+                    const online = dot.style.background && (dot.style.background.includes('10b981') || dot.style.background.includes('34d399') || dot.style.background.includes('16, 185, 129') || dot.style.background.includes('34, 197, 94'));
+                    if (mobDot) mobDot.classList.toggle('online', Boolean(online));
+                    if (compilerTile) compilerTile.title = online ? 'Local compiler connected' : 'Local compiler offline';
+                }
+            }
+            overlay.style.display = isOpen ? 'none' : 'flex';
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const srcBadge = document.getElementById('currentChapterNumberBadge');
+            const dstBadge = document.getElementById('mobileViewBarChapterLabel');
+            if (srcBadge && dstBadge) {
+                const sync = () => { dstBadge.textContent = srcBadge.textContent || 'Ch 1'; };
+                sync();
+                new MutationObserver(sync).observe(srcBadge, { childList: true, characterData: true, subtree: true });
+            }
+            const applyWrap = () => {
+                if (window.codeMirrorEditor) {
+                    window.codeMirrorEditor.setOption('lineWrapping', window.innerWidth < 768);
+                }
+            };
+            setTimeout(applyWrap, 400);
+            setTimeout(applyWrap, 1200);
+        });
+    </script>
     <!-- XtraBook Templates Modal -->
     <div id="xtrabookTemplatesModal"
         style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(7,8,14,0.82); backdrop-filter:blur(12px); align-items:center; justify-content:center; padding:16px;"

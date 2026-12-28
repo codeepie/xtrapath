@@ -277,3 +277,333 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* Header & menu trigger */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mobile-menu-trigger {
+  display: none;
+}
+
+/* Single-line in-place expression input + KaTeX preview */
+.expression-input-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+}
+
+.expression-input-shell input {
+  width: 100%;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  background: transparent;
+  position: relative;
+  z-index: 2;
+}
+
+.expression-math-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.expression-math-overlay .katex {
+  font-size: 1.05em;
+}
+
+.expression-input-shell.has-preview:not(:focus-within) input {
+  opacity: 0;
+  cursor: text;
+}
+
+.expression-input-shell.has-preview:focus-within .expression-math-overlay {
+  opacity: 0;
+}
+
+.expression-card {
+  padding: 8px 12px 9px;
+  margin-bottom: 8px;
+}
+
+.expression-card .expression-entry {
+  margin: 2px 0 3px;
+  gap: 10px;
+}
+
+.expression-card .expression-caption {
+  margin-left: 36px;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.expression-card .expression-meta {
+  height: 18px;
+}
+
+.expression-card .expression-meta-actions .copy-latex-btn {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.expression-card:hover .expression-meta-actions .copy-latex-btn,
+.expression-card:focus-within .expression-meta-actions .copy-latex-btn {
+  opacity: 1;
+}
+
+/* Native 4x2 app-icon menu sheet */
+.xg-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 18, 30, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.xg-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 18px 18px 0 0;
+  border: 1px solid var(--line);
+  box-shadow: 0 -16px 48px rgba(24, 27, 50, 0.18);
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.xg-sheet-grabber {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d8dbe6;
+  margin: 8px auto 2px;
+}
+
+.xg-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.xg-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  padding: 18px 16px 16px;
+}
+
+.xg-app-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.xg-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.xg-app-tile:hover .xg-app-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.xg-app-tile:active .xg-app-icon {
+  transform: scale(0.92);
+}
+
+.xg-app-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.xg-sheet-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.xg-sheet-foot-btn {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+/* Fix tablet bottom hint collision with coordinate pill */
+@media (max-width: 1023px) {
+  .graph-hint {
+    display: none !important;
+  }
+}
+
+/* Clean, compact phone layout */
+@media (max-width: 767px) {
+  .topbar {
+    height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    min-height: 56px !important;
+    flex-wrap: nowrap !important;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px !important;
+    gap: 8px !important;
+  }
+
+  .mobile-menu-trigger {
+    display: inline-flex !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .brand {
+    font-size: 17px !important;
+    gap: 7px !important;
+  }
+
+  .brand-icon {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+  }
+
+  .topbar-tex-btn,
+  .examples-button,
+  .desktop-sidebar-close,
+  .mobile-hide-tool {
+    display: none !important;
+  }
+
+  .header-actions .share-button {
+    height: 32px !important;
+    padding: 0 11px !important;
+    font-size: 11.5px !important;
+    border-radius: 8px !important;
+  }
+
+  .app .graph-tools {
+    top: 10px !important;
+    right: 10px !important;
+  }
+
+  .app .graph-tools button {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+  }
+
+  .sidebar-title {
+    padding: 10px 14px 4px !important;
+  }
+
+  .sidebar-title h1 {
+    font-size: 16px !important;
+  }
+
+  .sidebar-title .icon-button {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .workspace-toolbar {
+    padding: 0 14px 4px !important;
+    font-size: 10.5px !important;
+  }
+
+  .workspace-shortcuts {
+    margin: 0 14px 6px !important;
+    padding-top: 6px !important;
+  }
+
+  .math-toolbar {
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    padding-right: 26px !important;
+  }
+
+  .expression-card {
+    padding: 8px 11px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .expression-card .expression-entry {
+    margin: 2px 0 !important;
+  }
+
+  .expression-card .expression-caption {
+    margin-left: 38px !important;
+    font-size: 10px !important;
+  }
+
+  .expression-input-shell input {
+    font-size: 17px !important;
+    min-height: 36px !important;
+  }
+
+  .expression-math-overlay {
+    font-size: 16px !important;
+  }
+
+  .expression-card .color-dot {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .expression-card .expression-meta-actions .copy-latex-btn {
+    opacity: 0.85;
+  }
+
+  .app .sidebar,
+  .app .sidebar.ai-sidebar {
+    height: 52% !important;
+  }
+
+  .app.panel-expanded .sidebar {
+    height: calc(100% - 76px) !important;
+  }
+}

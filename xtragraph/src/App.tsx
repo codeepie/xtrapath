@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Activity, Plus, House, Settings2, Download, Share2, X, BookOpen, Check, PanelLeftClose, PanelLeftOpen, MousePointer2, Undo2, Redo2, Sparkles, ChevronUp, ChevronDown, Table2, SlidersHorizontal, ArrowUpRight, Camera, Copy, FileCode2, Code2, Compass, Play, Pause, RotateCcw, Moon, Sun } from 'lucide-react'
+import { Activity, Plus, House, Settings2, Download, Share2, X, BookOpen, Check, PanelLeftClose, PanelLeftOpen, MousePointer2, Undo2, Redo2, Sparkles, ChevronUp, ChevronDown, Table2, SlidersHorizontal, ArrowUpRight, Camera, Copy, FileCode2, Code2, Compass, Play, Pause, RotateCcw, Moon, Sun, Menu } from 'lucide-react'
 import { compileExpressions, parameterNames, type Expression, type Parameters, type View } from './graph'
 import { colors } from './workspace'
 import { useWorkspace } from './useWorkspace'
@@ -57,6 +57,7 @@ function App() {
   const [settings, setSettings] = useState(false)
   const [recorderOpen, setRecorderOpen] = useState(false)
   const [examples, setExamples] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [texModalOpen, setTexModalOpen] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraMode, setCameraMode] = useState<'free' | 'follow-x' | 'follow-y' | 'follow-xy' | 'pan-x'>('free')
@@ -317,16 +318,19 @@ function App() {
 
   return <div className={`app ${panelExpanded ? 'panel-expanded' : ''}`}>
     <header className="topbar">
-      <a className="brand" href="/views/xtraTools.html" title="Back to XtraTools" aria-label="XtraTools"><span className="brand-icon"><Activity size={23} /></span>XtraGraph<span className="beta">STUDIO</span></a>
+      <div className="topbar-left">
+        <button type="button" className="icon-button mobile-menu-trigger" aria-label="Open menu" onClick={() => setMobileMenuOpen(true)}><Menu size={20} /></button>
+        <a className="brand" href="/views/xtraTools.html" title="Back to XtraTools" aria-label="XtraTools"><span className="brand-icon"><Activity size={20} /></span>XtraGraph</a>
+      </div>
       <div className="header-actions">
         <button className="subtle examples-button" onClick={() => setExamples(true)}><BookOpen size={15} /> Examples</button>
-        <button className="subtle" title="Export LaTeX / TikZ pgfplots TeX code" onClick={() => setTexModalOpen(true)}><FileCode2 size={15} /> LaTeX / TeX</button>
+        <button className="subtle topbar-tex-btn" title="Export LaTeX / TikZ pgfplots TeX code" onClick={() => setTexModalOpen(true)}><FileCode2 size={15} /> LaTeX / TeX</button>
         <button className="share-button" onClick={share}><Share2 size={15} /> Share</button>
       </div>
     </header>
     <main>
       <aside className={`sidebar ${mode === 'ai' ? 'ai-sidebar' : ''} ${sidebar ? '' : 'collapsed'}`}>
-        <div className="sidebar-title"><div><span className="eyebrow">{mode === 'manual' ? 'MAKE ROOM FOR IDEAS' : 'A LITTLE HELP. MORE POSSIBILITY.'}</span><h1>{mode === 'manual' ? 'Expressions' : 'Graph companion'}<span className="workspace-badge">{mode === 'manual' ? 'ƒ' : 'AI'}</span></h1></div><div className="panel-actions">{mode === 'ai' && <button className="copy-latex-btn" onClick={() => setMode('manual')}>Manual</button>}<button className="icon-button mobile-panel-toggle" aria-label={panelExpanded ? 'Shrink panel' : 'Expand panel'} aria-expanded={panelExpanded} onClick={() => setPanelExpanded(!panelExpanded)}>{panelExpanded ? <ChevronDown size={19} /> : <ChevronUp size={19} />}</button><button className="icon-button" title="Hide sidebar" onClick={() => setSidebar(false)}><PanelLeftClose size={18} /></button></div></div>
+        <div className="sidebar-title"><div><h1>{mode === 'manual' ? 'Expressions' : 'Graph companion'}<span className="workspace-badge">{mode === 'manual' ? 'ƒ' : 'AI'}</span></h1></div><div className="panel-actions">{mode === 'ai' && <button className="copy-latex-btn" onClick={() => setMode('manual')}>Manual</button>}<button className="icon-button mobile-panel-toggle" aria-label={panelExpanded ? 'Shrink panel' : 'Expand panel'} aria-expanded={panelExpanded} onClick={() => setPanelExpanded(!panelExpanded)}>{panelExpanded ? <ChevronDown size={19} /> : <ChevronUp size={19} />}</button><button className="icon-button desktop-sidebar-close" title="Hide sidebar" onClick={() => setSidebar(false)}><PanelLeftClose size={18} /></button></div></div>
         <div className="workspace-toolbar"><span>{expressions.length} / 40 expressions</span><div><button className="icon-button" title="Undo (⌘/Ctrl Z)" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button><button className="icon-button" title="Redo (⌘/Ctrl Shift Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button></div></div>
         <div className="manual-workspace" hidden={mode !== 'manual'}>
           <nav className="workspace-shortcuts" aria-label="Workspace tools"><button onClick={() => jumpTo('.expression-list')}><Activity size={14} /> Graphs</button><button onClick={() => jumpTo('.data-panel')}><Table2 size={14} /> Data</button><button onClick={() => jumpTo('.parameters-panel')}><SlidersHorizontal size={14} /> Sliders</button></nav>
@@ -349,12 +353,17 @@ function App() {
               const missing = expression.error ? missingSliderParams(expression.text, parameters) : []
               return <div className={`expression-card ${expression.error ? 'invalid' : ''} ${expression.visible ? '' : 'expression-muted'}`} style={{ '--expression-color': expression.color } as CSSProperties} key={expression.id}>
                 <div className="expression-meta"><span className="expression-number">{String(index + 1).padStart(2, '0')}</span><div className="expression-meta-actions"><button type="button" className="copy-latex-btn" title="Switch to AI assistant" onClick={() => { setMode('ai'); setSidebar(true) }}><Sparkles size={11} /> AI</button>{expression.text.trim() && <button type="button" className="copy-latex-btn" title="Copy LaTeX for Desmos" onClick={() => copyLatex(expression.text)}><Copy size={11} /> LaTeX</button>}<button className="delete-expression" title="Delete expression" onClick={() => setExpressions(list => list.filter(e => e.id !== expression.id))}><X size={14} /></button></div></div>
-                <div className="expression-entry"><button className={`color-dot ${expression.visible ? '' : 'hidden'}`} style={{ '--color': expression.color } as CSSProperties} aria-label={`${expression.visible ? 'Hide' : 'Show'} expression ${index + 1}`} aria-pressed={expression.visible} onClick={() => update(expression.id, { visible: !expression.visible })}><Activity size={14} /></button><input ref={el => { inputRefs.current[expression.id] = el }} aria-label={`Expression ${index + 1}`} aria-invalid={!!expression.error} aria-describedby={`caption-${expression.id}`} placeholder="y = a*sin(x)" maxLength={500} spellCheck={false} value={expression.text} onFocus={() => setActiveId(expression.id)} onChange={e => update(expression.id, { text: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && expressions.length < 40) add() }} /></div>
-                {expression.text.trim() && (
-                  <div className="expression-math-preview" title="Formatted mathematical equation" onClick={() => setActiveId(expression.id)}>
-                    <MathView text={expression.text} />
+                <div className="expression-entry">
+                  <button className={`color-dot ${expression.visible ? '' : 'hidden'}`} style={{ '--color': expression.color } as CSSProperties} aria-label={`${expression.visible ? 'Hide' : 'Show'} expression ${index + 1}`} aria-pressed={expression.visible} onClick={() => update(expression.id, { visible: !expression.visible })}><Activity size={14} /></button>
+                  <div className={`expression-input-shell ${expression.text.trim() ? 'has-preview' : ''}`}>
+                    {expression.text.trim() && (
+                      <div className="expression-math-overlay" aria-hidden="true">
+                        <MathView text={expression.text} />
+                      </div>
+                    )}
+                    <input ref={el => { inputRefs.current[expression.id] = el }} aria-label={`Expression ${index + 1}`} aria-invalid={!!expression.error} aria-describedby={`caption-${expression.id}`} placeholder="y = a*sin(x)" maxLength={500} spellCheck={false} value={expression.text} onFocus={() => setActiveId(expression.id)} onChange={e => update(expression.id, { text: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && expressions.length < 40) add() }} />
                   </div>
-                )}
+                </div>
                 {missing.length > 0 && (
                   <div className="auto-slider-prompt">
                     <span>Add slider:</span>
@@ -382,8 +391,16 @@ function App() {
       <section className={`graph-area ${canvasTheme === 'dark' ? 'dark-canvas' : ''}`} ref={container}>
         {dimension === '2d' ? <canvas ref={canvas} aria-label="Interactive coordinate graph. Drag to pan, scroll or pinch to zoom." {...gestures} /> : <Suspense fallback={<div className="surface-empty">Loading 3D view…</div>}><Graph3D ref={graph3d} expressions={compiled} settings={surfaceSettings} grid={grid} autoOrbit={autoOrbit3d} drawProgress={drawProgress} theme={canvasTheme} /></Suspense>}
         <div className="view-dimension" role="group" aria-label="Graph dimension"><button aria-label="2D view" aria-pressed={dimension === '2d'} onClick={() => edit(w => ({ ...w, dimension: '2d' }))}>2D</button><button aria-label="3D view" aria-pressed={dimension === '3d'} onClick={() => edit(w => ({ ...w, dimension: '3d' }))}>3D</button></div>
-        <div className="graph-label">{!sidebar && <button className="icon-button" title="Show expressions" onClick={() => setSidebar(true)}><PanelLeftOpen size={18} /></button>}<span className="status-dot" /><span className="graph-label-text">{dimension === '3d' ? 'SURFACE EXPLORER' : 'GRAPHING WORKSPACE'}<span className="graph-live">LIVE</span></span></div>
-        <div className="graph-tools"><button title="Reset view" onClick={resetView}><House size={18} /></button><button title={canvasTheme === 'dark' ? 'Switch to Light Paper canvas' : 'Switch to Dark Studio canvas (3Blue1Brown style)'} aria-label="Toggle canvas theme" className={canvasTheme === 'dark' ? 'active' : ''} onClick={() => setCanvasTheme(t => t === 'light' ? 'dark' : 'light')}>{canvasTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><button title="Camera & Draw Animation" aria-label="Camera and Draw Animation" className={cameraOpen || cameraMode !== 'free' || drawPlaying || drawProgress < 1 || autoOrbit3d ? 'active' : ''} onClick={() => setCameraOpen(!cameraOpen)}><Compass size={18} /></button><button title="Graph settings" className={settings ? 'active' : ''} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button><button title="Export PNG" onClick={download}><Download size={18} /></button><button title="Export Vector SVG" aria-label="Export SVG" onClick={downloadSvg}><Code2 size={18} /></button><button title="Record graph" aria-label="Record graph" onClick={() => setRecorderOpen(true)}><Camera size={18} /></button></div>
+        {!sidebar && <div className="graph-label"><button className="icon-button" title="Show expressions" aria-label="Show expressions" onClick={() => setSidebar(true)}><PanelLeftOpen size={18} /></button></div>}
+        <div className="graph-tools">
+          <button title="Reset view" aria-label="Reset view" onClick={resetView}><House size={18} /></button>
+          <button className={`mobile-hide-tool ${canvasTheme === 'dark' ? 'active' : ''}`} title={canvasTheme === 'dark' ? 'Switch to Light Paper canvas' : 'Switch to Dark Studio canvas (3Blue1Brown style)'} aria-label="Toggle canvas theme" onClick={() => setCanvasTheme(t => t === 'light' ? 'dark' : 'light')}>{canvasTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <button className={`mobile-hide-tool ${cameraOpen || cameraMode !== 'free' || drawPlaying || drawProgress < 1 || autoOrbit3d ? 'active' : ''}`} title="Camera & Draw Animation" aria-label="Camera and Draw Animation" onClick={() => setCameraOpen(!cameraOpen)}><Compass size={18} /></button>
+          <button className={`mobile-hide-tool ${settings ? 'active' : ''}`} title="Graph settings" aria-label="Graph settings" onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>
+          <button className="mobile-hide-tool" title="Export PNG" aria-label="Export PNG" onClick={download}><Download size={18} /></button>
+          <button className="mobile-hide-tool" title="Export Vector SVG" aria-label="Export SVG" onClick={downloadSvg}><Code2 size={18} /></button>
+          <button className="mobile-hide-tool" title="Record graph" aria-label="Record graph" onClick={() => setRecorderOpen(true)}><Camera size={18} /></button>
+        </div>
         {cameraOpen && <div className="settings-panel camera-panel">
           <div className="settings-heading"><h3>Draw Figure &amp; Camera</h3><button className="icon-button" aria-label="Close camera panel" onClick={() => setCameraOpen(false)}><X size={16} /></button></div>
           <div className="camera-nudge-row" style={{ gridTemplateColumns: '1fr auto auto' }}>
@@ -436,6 +453,47 @@ function App() {
       onToggleAutoOrbit3d={setAutoOrbit3d}
       onClose={() => setRecorderOpen(false)}
     /></Suspense>}
+    {mobileMenuOpen && (
+      <div className="xg-sheet-overlay" role="dialog" aria-modal="true" aria-label="XtraGraph Menu" onClick={() => setMobileMenuOpen(false)}>
+        <div className="xg-sheet" onClick={e => e.stopPropagation()}>
+          <div className="xg-sheet-grabber" aria-hidden="true" />
+          <div className="xg-sheet-head">
+            <span>Menu</span>
+            <button type="button" className="icon-button" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)}><X size={18} /></button>
+          </div>
+          <div className="xg-app-grid" role="menu">
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setExamples(true) }}>
+              <span className="xg-app-icon"><BookOpen size={21} /></span><span className="xg-app-label">Examples</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setTexModalOpen(true) }}>
+              <span className="xg-app-icon"><FileCode2 size={21} /></span><span className="xg-app-label">LaTeX</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setCanvasTheme(t => t === 'light' ? 'dark' : 'light') }}>
+              <span className="xg-app-icon">{canvasTheme === 'dark' ? <Sun size={21} /> : <Moon size={21} />}</span><span className="xg-app-label">{canvasTheme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setCameraOpen(true) }}>
+              <span className="xg-app-icon"><Compass size={21} /></span><span className="xg-app-label">Camera</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setSettings(true) }}>
+              <span className="xg-app-icon"><Settings2 size={21} /></span><span className="xg-app-label">Settings</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); download() }}>
+              <span className="xg-app-icon"><Download size={21} /></span><span className="xg-app-label">PNG</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); downloadSvg() }}>
+              <span className="xg-app-icon"><Code2 size={21} /></span><span className="xg-app-label">SVG</span>
+            </button>
+            <button type="button" className="xg-app-tile" role="menuitem" onClick={() => { setMobileMenuOpen(false); setRecorderOpen(true) }}>
+              <span className="xg-app-icon"><Camera size={21} /></span><span className="xg-app-label">Record</span>
+            </button>
+          </div>
+          <div className="xg-sheet-footer">
+            <button type="button" className="xg-sheet-foot-btn" onClick={() => { setMobileMenuOpen(false); share() }}><Share2 size={15} /> Share</button>
+            <a className="xg-sheet-foot-btn" href="/views/xtraTools.html"><ArrowUpRight size={15} /> Tools</a>
+          </div>
+        </div>
+      </div>
+    )}
     {notice && <div role="status" className="toast"><Check size={16} />{notice}</div>}
     {examples && <Suspense fallback={null}><MathGuide count={expressions.length} onClose={() => setExamples(false)} onAdd={texts => { const error = applySuggestions(texts); if (error) setNotice(error); else setExamples(false) }} /></Suspense>}
     {texModalOpen && (() => {

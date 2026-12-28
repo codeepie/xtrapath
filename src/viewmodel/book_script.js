@@ -933,27 +933,59 @@ Impact & $\\frac{2v_0\\sin\\theta}{g}$ & $v_{0}\\cos\\theta\\hat{i} - v_{0}\\sin
     function renderMobileChaptersDrawer() {
         const list = document.getElementById('mobileDrawerChaptersList');
         const countBadge = document.getElementById('mobileDrawerCountBadge');
-        if (countBadge) countBadge.textContent = chapters.length;
+        const topChapters = chapters.filter(c => !c.parentId);
+        if (countBadge) countBadge.textContent = topChapters.length;
         if (!list) return;
 
         list.innerHTML = '';
-        chapters.forEach((chap, idx) => {
-            const item = document.createElement('div');
+        let chapNum = 0;
+        chapters.forEach((chap) => {
+            const isSub = Boolean(chap.parentId);
+            if (!isSub) chapNum += 1;
             const isActive = (chap.id === currentChapterId);
-            item.className = `drawer-chapter-item ${isActive ? 'active' : ''}`;
+            const item = document.createElement('div');
+            item.className = `drawer-chapter-item ${isSub ? 'drawer-subpage' : ''} ${isActive ? 'active' : ''}`;
+
+            const numHtml = isSub
+                ? '<span class="drawer-subpage-arrow" aria-hidden="true">&#x21B3;</span>'
+                : `<div class="drawer-chap-num">${String(chapNum).padStart(2, '0')}</div>`;
+
+            const addSubBtnHtml = isSub
+                ? ''
+                : '<button type="button" class="drawer-chap-act drawer-act-sub" title="Add sub-page" aria-label="Add sub-page"><i class="ri-add-line"></i></button>';
 
             item.innerHTML = `
-                <div class="drawer-chap-num">${idx + 1}</div>
+                ${numHtml}
                 <div class="drawer-chap-info">
-                    <div class="drawer-chap-title">${chap.title || `Chapter ${idx + 1}`}</div>
+                    <div class="drawer-chap-title">${chap.title || (isSub ? 'Sub-page' : `Chapter ${chapNum}`)}</div>
                 </div>
-                ${isActive ? '<span class="drawer-chap-active-tag">Current</span>' : ''}
-                <button type="button" class="drawer-chap-del" title="Delete chapter">
-                    <i class="ri-delete-bin-line"></i>
-                </button>
+                <div class="drawer-chap-actions">
+                    <button type="button" class="drawer-chap-act drawer-act-up" title="Move up" aria-label="Move up"><i class="ri-arrow-up-s-line"></i></button>
+                    <button type="button" class="drawer-chap-act drawer-act-down" title="Move down" aria-label="Move down"><i class="ri-arrow-down-s-line"></i></button>
+                    ${addSubBtnHtml}
+                    <button type="button" class="drawer-chap-del" title="${isSub ? 'Delete sub-page' : 'Delete chapter'}" aria-label="Delete"><i class="ri-delete-bin-line"></i></button>
+                </div>
             `;
 
             item.onclick = (e) => {
+                if (e.target.closest('.drawer-act-up')) {
+                    e.stopPropagation();
+                    moveChapterBlock(chap.id, -1);
+                    renderMobileChaptersDrawer();
+                    return;
+                }
+                if (e.target.closest('.drawer-act-down')) {
+                    e.stopPropagation();
+                    moveChapterBlock(chap.id, 1);
+                    renderMobileChaptersDrawer();
+                    return;
+                }
+                if (e.target.closest('.drawer-act-sub')) {
+                    e.stopPropagation();
+                    addSubpage(chap.id);
+                    renderMobileChaptersDrawer();
+                    return;
+                }
                 if (e.target.closest('.drawer-chap-del')) {
                     e.stopPropagation();
                     deleteChapter(chap.id);

@@ -613,7 +613,7 @@ export function compileMathWorkspace(texts: string[], parameters: Parameters, sy
           }
         } catch { /* ignore if bounds are symbolic */ }
       }
-      return { implicit, costly, integralShading, complexPair: hasComplexY || undefined, label: typeof value === 'number' && Number.isFinite(value) ? `${label} · ${Number(value.toPrecision(8))}` : label,
+      return { implicit, costly, integralShading, complexPair: hasComplexY || undefined, label: label === 'Function of x' ? label : typeof value === 'number' && Number.isFinite(value) ? `${label} · ${Number(value.toPrecision(8))}` : label,
         evaluate: (x, y) => {
           const v = evaluateValue(x, y)
           return hasComplexY && isComplex(v) ? v.re : asNumbers(v)[0] ?? NaN

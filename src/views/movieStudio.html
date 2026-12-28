@@ -5551,8 +5551,14 @@
         }
         header.topbar .topbar-actions #btn-fullscreen {
             width: 29px !important;
+            min-width: 29px !important;
             padding: 0 !important;
             justify-content: center !important;
+            overflow: hidden !important;
+            flex-shrink: 0 !important;
+        }
+        header.topbar .topbar-actions #btn-fullscreen .btn-label {
+            display: none !important;
         }
         header.topbar .topbar-actions #btn-record-video {
             height: 29px !important;
@@ -5570,13 +5576,554 @@
             border-color: #34d399 !important;
             color: #042118 !important;
         }
+
+        /* Clean monitor title on desktop */
+        .monitor-head .monitor-title {
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            font-size: 11px !important;
+        }
+
+        @media (max-width: 1360px) {
+            .monitor-head .monitor-title {
+                font-size: 10.5px !important;
+            }
+            .monitor-head .cam-btn {
+                padding: 0 6px !important;
+                font-size: 10.5px !important;
+            }
+        }
+
+        /* Primary CTA alignment with XtraBook obsidian system */
+        header.topbar .topbar-actions #btn-record-video,
+        .dock-run-btn {
+            background: #eceef2 !important;
+            border: 1px solid #eceef2 !important;
+            color: #0c0d10 !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+            border-radius: 6px !important;
+        }
+
+        header.topbar .topbar-actions #btn-record-video i,
+        .dock-run-btn i {
+            color: #0c0d10 !important;
+        }
+
+        header.topbar .topbar-actions #btn-record-video:hover,
+        .dock-run-btn:hover {
+            background: #ffffff !important;
+            border-color: #ffffff !important;
+            color: #0c0d10 !important;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* Mobile menu button & view switcher (hidden on desktop) */
+        .ms-mobile-menu-btn,
+        .ms-mobile-view-bar {
+            display: none;
+        }
+
+        .ms-sheet-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .ms-sheet {
+            width: 100%;
+            max-width: 480px;
+            background: #111216;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.75);
+            padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .ms-sheet-grabber {
+            width: 34px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            margin: 8px auto 2px;
+        }
+
+        .ms-sheet-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .ms-sheet-head span {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #eceef2;
+        }
+
+        .ms-sheet-close {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            font-size: 1.25rem;
+            padding: 4px;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .ms-app-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px 8px;
+            padding: 18px 16px 16px;
+        }
+
+        .ms-app-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            padding: 2px 0;
+            border: none;
+            background: transparent;
+            color: #eceef2;
+            cursor: pointer;
+            text-decoration: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .ms-app-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #18191f;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            color: #e5e7eb;
+            font-size: 1.32rem;
+            transition: transform 0.14s ease, background 0.14s ease;
+        }
+
+        .ms-app-tile:active .ms-app-icon {
+            transform: scale(0.92);
+            background: #22242c;
+        }
+
+        .ms-app-label {
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: #9ca3af;
+            white-space: nowrap;
+        }
+
+        .ms-sheet-footer {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding: 0 16px;
+        }
+
+        .ms-sheet-foot-btn {
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: transparent;
+            color: #9ca3af;
+            font-size: 0.8rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            cursor: pointer;
+        }
+
+        .ms-sheet-foot-btn:hover,
+        .ms-sheet-foot-btn:active {
+            background: rgba(255, 255, 255, 0.05);
+            color: #eceef2;
+        }
+
+        @media (max-width: 960px) {
+            html,
+            body {
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                overflow: hidden !important;
+                background: #0c0d10 !important;
+            }
+
+            body {
+                display: flex !important;
+                flex-direction: column !important;
+            }
+
+            header.topbar {
+                height: 48px !important;
+                min-height: 48px !important;
+                padding: 0 10px !important;
+                background: #111216 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+                gap: 8px !important;
+                flex-shrink: 0 !important;
+            }
+
+            header.topbar .brand-icon,
+            header.topbar .badge-pro,
+            header.topbar .tb-divider,
+            header.topbar #btn-import-project,
+            header.topbar #btn-export-zip,
+            header.topbar #btn-fullscreen,
+            header.topbar .center-capsule {
+                display: none !important;
+            }
+
+            header.topbar .brand-cluster {
+                gap: 6px !important;
+                margin-right: auto !important;
+            }
+
+            header.topbar .brand-title span {
+                font-size: 0.94rem !important;
+                font-weight: 600 !important;
+                color: #eceef2 !important;
+            }
+
+            .ms-mobile-menu-btn {
+                width: 32px;
+                height: 32px;
+                border-radius: 6px;
+                border: none;
+                background: transparent;
+                color: #9ca3af;
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.15rem;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+
+            .ms-mobile-menu-btn:active {
+                background: rgba(255, 255, 255, 0.06);
+                color: #eceef2;
+            }
+
+            header.topbar .topbar-actions {
+                gap: 6px !important;
+            }
+
+            header.topbar .topbar-actions #btn-record-video {
+                width: auto !important;
+                min-width: fit-content !important;
+                height: 30px !important;
+                padding: 0 11px !important;
+                font-size: 0.78rem !important;
+                white-space: nowrap !important;
+                gap: 5px !important;
+            }
+
+            header.topbar .topbar-actions #btn-record-video .btn-label {
+                display: inline !important;
+            }
+
+            .ms-mobile-view-bar {
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
+                height: 40px;
+                padding: 0 10px;
+                background: #111216;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                flex-shrink: 0;
+            }
+
+            .ms-view-segmented {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                width: 100%;
+                max-width: 380px;
+                padding: 2px;
+                border-radius: 7px;
+                background: #18191f;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                gap: 2px;
+            }
+
+            .ms-view-tab {
+                height: 26px;
+                border: none;
+                border-radius: 5px;
+                background: transparent;
+                color: #6b7280;
+                font-size: 0.78rem;
+                font-weight: 500;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                cursor: pointer;
+                transition: background 0.14s ease, color 0.14s ease;
+            }
+
+            .ms-view-tab.active {
+                background: #22242c;
+                color: #eceef2;
+            }
+
+            main.workspace-grid {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                height: auto !important;
+                padding: 0 !important;
+                gap: 0 !important;
+                overflow: hidden !important;
+                display: flex !important;
+                flex-direction: column !important;
+                background: #0c0d10 !important;
+            }
+
+            .icon-rail,
+            .split-v,
+            .split-h,
+            .diag-card,
+            .mobile-sheet-handle {
+                display: none !important;
+            }
+
+            /* Show one active pane at a time */
+            body[data-ms-view="preview"] .studio-sidebar,
+            body[data-ms-view="preview"] .editor-pane,
+            body[data-ms-view="code"] .studio-sidebar,
+            body[data-ms-view="code"] .right-pane,
+            body[data-ms-view="scenes"] .editor-pane,
+            body[data-ms-view="scenes"] .right-pane {
+                display: none !important;
+            }
+
+            body[data-ms-view="preview"] .right-pane,
+            body[data-ms-view="code"] .editor-pane,
+            body[data-ms-view="scenes"] .studio-sidebar {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                height: 100% !important;
+                max-height: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                background: #0c0d10 !important;
+            }
+
+            /* Preview pane */
+            .monitor-card {
+                border: none !important;
+                border-radius: 0 !important;
+                background: #0c0d10 !important;
+                height: 100% !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+
+            .monitor-head {
+                justify-content: center !important;
+                padding: 8px 10px !important;
+                background: #111216 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+                overflow-x: auto !important;
+                scrollbar-width: none !important;
+            }
+
+            .monitor-head::-webkit-scrollbar {
+                display: none;
+            }
+
+            .monitor-head .monitor-title {
+                display: none !important;
+            }
+
+            .camera-dock {
+                flex-wrap: nowrap !important;
+                gap: 4px !important;
+            }
+
+            .viewport-container {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                padding: 12px !important;
+                background: #0c0d10 !important;
+            }
+
+            .pro-transport-bar {
+                display: grid !important;
+                grid-template-columns: 1fr auto auto !important;
+                grid-template-rows: auto auto !important;
+                gap: 10px 10px !important;
+                padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+                background: #111216 !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                height: auto !important;
+            }
+
+            .pro-scrub-wrap {
+                grid-column: 1 / -1 !important;
+                grid-row: 1 !important;
+                width: 100% !important;
+                min-width: 0 !important;
+            }
+
+            .pro-transport-left {
+                grid-column: 1 !important;
+                grid-row: 2 !important;
+                max-width: none !important;
+            }
+
+            #transport-shot-title {
+                display: none !important;
+            }
+
+            #transport-time-meta {
+                grid-column: 2 !important;
+                grid-row: 2 !important;
+                font-size: 0.74rem !important;
+                color: #9ca3af !important;
+                white-space: nowrap !important;
+            }
+
+            .pro-speed-btn {
+                grid-column: 3 !important;
+                grid-row: 2 !important;
+            }
+
+            /* Code editor pane */
+            .editor-pane .breadcrumb-bar {
+                height: 36px !important;
+                min-height: 36px !important;
+                padding: 0 12px !important;
+                background: #111216 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+
+            .editor-pane .stage-code-workspace {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                padding: 0 !important;
+            }
+
+            .editor-pane .code-surface-pane,
+            .editor-pane .ai-surface-pane {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                padding-bottom: 0 !important;
+            }
+
+            .editor-bottom-dock {
+                position: static !important;
+                transform: none !important;
+                left: auto !important;
+                right: auto !important;
+                bottom: auto !important;
+                width: 100% !important;
+                max-width: none !important;
+                border-radius: 0 !important;
+                border: none !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                background: #111216 !important;
+                box-shadow: none !important;
+                padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+                margin: 0 !important;
+                justify-content: space-between !important;
+                flex-shrink: 0 !important;
+            }
+
+            /* Scenes / Studio panel — all 6 tabs visible with zero clipping */
+            .studio-sidebar .pro-sidebar-head {
+                padding: 10px 12px !important;
+                background: #111216 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+
+            .studio-sidebar .sidebar-tabs {
+                display: grid !important;
+                grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+                gap: 2px !important;
+                padding: 6px 6px !important;
+                background: #111216 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+                overflow: visible !important;
+            }
+
+            .studio-sidebar .sidebar-tabs .tab-btn {
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 3px !important;
+                padding: 6px 2px !important;
+                font-size: 0.66rem !important;
+                white-space: nowrap !important;
+                border-radius: 6px !important;
+                min-width: 0 !important;
+            }
+
+            .studio-sidebar .sidebar-tabs .tab-btn i {
+                font-size: 0.96rem !important;
+                margin: 0 !important;
+            }
+
+            .studio-sidebar .sidebar-tabs .tab-btn.active {
+                background: #22242c !important;
+                color: #eceef2 !important;
+                border-color: rgba(255, 255, 255, 0.1) !important;
+            }
+
+            .studio-sidebar .sidebar-tabs .tab-btn.active i {
+                color: #eceef2 !important;
+            }
+
+            .studio-sidebar .sidebar-content {
+                flex: 1 1 0 !important;
+                min-height: 0 !important;
+                overflow-y: auto !important;
+                padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+        }
+
+        @media (max-width: 440px) {
+            header.topbar .topbar-actions #btn-record-video .btn-label {
+                font-size: 0.74rem !important;
+            }
+        }
     </style>
 </head>
 
-<body>
+<body data-ms-view="code">
 
     <!-- TOP HEADER (46px Clean Studio Bar) -->
     <header class="topbar">
+        <button type="button" class="ms-mobile-menu-btn" id="ms-mobile-menu-btn"
+            onclick="window.toggleMsMobileMenu?.()" title="Menu" aria-label="Open Menu">
+            <i class="ri-menu-line"></i>
+        </button>
         <a href="/views/xtraTools.html" class="brand-cluster" title="Back to XtraTools">
             <div class="brand-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/></svg></div>
             <div class="brand-title">
@@ -5612,6 +6159,24 @@
             </button>
         </div>
     </header>
+
+    <!-- Mobile/Tablet Focused View Switcher -->
+    <div class="ms-mobile-view-bar" id="msMobileViewBar" role="tablist" aria-label="Workspace View">
+        <div class="ms-view-segmented">
+            <button type="button" class="ms-view-tab" data-ms-view-btn="scenes" role="tab" aria-selected="false"
+                onclick="window.setMsMobileView?.('scenes')">
+                <i class="ri-git-branch-line"></i><span>Scenes</span>
+            </button>
+            <button type="button" class="ms-view-tab active" data-ms-view-btn="code" role="tab" aria-selected="true"
+                onclick="window.setMsMobileView?.('code')">
+                <i class="ri-code-s-slash-line"></i><span>Code</span>
+            </button>
+            <button type="button" class="ms-view-tab" data-ms-view-btn="preview" role="tab" aria-selected="false"
+                onclick="window.setMsMobileView?.('preview')">
+                <i class="ri-tv-line"></i><span>Preview</span>
+            </button>
+        </div>
+    </div>
 
     <!-- MAIN 4-COLUMN WORKSPACE -->
     <main class="workspace-grid">
@@ -9157,7 +9722,9 @@ User request: ${promptText}`;
             if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(() => {});
             }
-            btnFullscreen.innerHTML = '<i class="ri-fullscreen-exit-line"></i> <span class="btn-label">Exit Full</span>';
+            btnFullscreen.innerHTML = '<i class="ri-fullscreen-exit-line"></i>';
+            btnFullscreen.title = 'Exit Fullscreen (Esc)';
+            btnFullscreen.setAttribute('aria-label', 'Exit Fullscreen');
             lastVpW = 0;
             setTimeout(() => { lastVpW = 0; syncViewportSize(); }, 150);
             setTimeout(() => { lastVpW = 0; syncViewportSize(); }, 400);
@@ -9168,7 +9735,9 @@ User request: ${promptText}`;
             if (document.fullscreenElement && document.exitFullscreen) {
                 document.exitFullscreen().catch(() => {});
             }
-            btnFullscreen.innerHTML = '<i class="ri-fullscreen-line"></i> <span class="btn-label">Fullscreen</span>';
+            btnFullscreen.innerHTML = '<i class="ri-fullscreen-line"></i>';
+            btnFullscreen.title = 'Fullscreen Theater Mode';
+            btnFullscreen.setAttribute('aria-label', 'Fullscreen');
             lastVpW = 0;
             setTimeout(() => { lastVpW = 0; syncViewportSize(); }, 150);
             setTimeout(() => { lastVpW = 0; syncViewportSize(); }, 400);
@@ -9191,8 +9760,10 @@ User request: ${promptText}`;
             const isFs = Boolean(document.fullscreenElement);
             document.body.classList.toggle('theater-fullscreen', isFs);
             btnFullscreen.innerHTML = isFs
-                ? '<i class="ri-fullscreen-exit-line"></i> <span class="btn-label">Exit Full</span>'
-                : '<i class="ri-fullscreen-line"></i> <span class="btn-label">Fullscreen</span>';
+                ? '<i class="ri-fullscreen-exit-line"></i>'
+                : '<i class="ri-fullscreen-line"></i>';
+            btnFullscreen.title = isFs ? 'Exit Fullscreen (Esc)' : 'Fullscreen Theater Mode';
+            btnFullscreen.setAttribute('aria-label', isFs ? 'Exit Fullscreen' : 'Fullscreen');
             lastVpW = 0;
             syncViewportSize();
         });
@@ -10121,6 +10692,121 @@ User request: ${promptText}`;
                 if (lastDownloadUrl) downloadFromUrl(lastDownloadUrl, lastFilename);
             });
             window.recordMovieVideo = startOfflineRender;
+        })();
+    </script>
+
+    <!-- Mobile App-Icon Menu Sheet -->
+    <div class="ms-sheet-overlay" id="msMobileMenuOverlay"
+        onclick="if(event.target===this) window.toggleMsMobileMenu?.();">
+        <div class="ms-sheet" role="dialog" aria-label="Studio Menu">
+            <div class="ms-sheet-grabber" aria-hidden="true"></div>
+            <div class="ms-sheet-head">
+                <span>Menu</span>
+                <button type="button" class="ms-sheet-close" onclick="window.toggleMsMobileMenu?.();" aria-label="Close Menu">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="ms-app-grid" role="menu">
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-scenes')">
+                    <span class="ms-app-icon"><i class="ri-git-branch-line"></i></span>
+                    <span class="ms-app-label">Scenes</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-shots')">
+                    <span class="ms-app-icon"><i class="ri-clapperboard-line"></i></span>
+                    <span class="ms-app-label">Shots</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-cast')">
+                    <span class="ms-app-icon"><i class="ri-group-line"></i></span>
+                    <span class="ms-app-label">Cast</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-stage')">
+                    <span class="ms-app-icon"><i class="ri-palette-line"></i></span>
+                    <span class="ms-app-label">Stage</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-speech')">
+                    <span class="ms-app-icon"><i class="ri-mic-line"></i></span>
+                    <span class="ms-app-label">Speech</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem" onclick="window.openMsStudioTab?.('tab-export')">
+                    <span class="ms-app-icon"><i class="ri-download-cloud-line"></i></span>
+                    <span class="ms-app-label">Export</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem"
+                    onclick="window.toggleMsMobileMenu?.(); document.getElementById('btn-import-project')?.click();">
+                    <span class="ms-app-icon"><i class="ri-upload-2-line"></i></span>
+                    <span class="ms-app-label">Import</span>
+                </button>
+                <button type="button" class="ms-app-tile" role="menuitem"
+                    onclick="window.toggleMsMobileMenu?.(); document.getElementById('btn-export-zip')?.click();">
+                    <span class="ms-app-icon"><i class="ri-folder-zip-line"></i></span>
+                    <span class="ms-app-label">ZIP</span>
+                </button>
+            </div>
+            <div class="ms-sheet-footer">
+                <button type="button" class="ms-sheet-foot-btn"
+                    onclick="window.toggleMsMobileMenu?.(); document.getElementById('btn-fullscreen')?.click();">
+                    <i class="ri-fullscreen-line"></i>Fullscreen
+                </button>
+                <a href="/views/xtraTools.html" class="ms-sheet-foot-btn">
+                    <i class="ri-apps-2-line"></i>Tools
+                </a>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.setMsMobileView = function (view) {
+            document.body.setAttribute('data-ms-view', view);
+            document.querySelectorAll('.ms-view-tab').forEach(btn => {
+                const active = btn.getAttribute('data-ms-view-btn') === view;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            if (view === 'preview') {
+                setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+            }
+            if (view === 'code' && window.movieCodeEditor && typeof window.movieCodeEditor.refresh === 'function') {
+                setTimeout(() => window.movieCodeEditor.refresh(), 60);
+            }
+        };
+        window.toggleMsMobileMenu = function () {
+            const ov = document.getElementById('msMobileMenuOverlay');
+            if (!ov) return;
+            ov.style.display = ov.style.display === 'flex' ? 'none' : 'flex';
+        };
+        window.openMsStudioTab = function (tabId) {
+            window.toggleMsMobileMenu?.();
+            window.setMsMobileView?.('scenes');
+            const btn = document.querySelector(`.sidebar-tabs .tab-btn[data-tab="${tabId}"]`);
+            if (btn) btn.click();
+        };
+        (function bindAutoPreviewTriggers() {
+            const openPreviewIfMobile = () => {
+                if (window.innerWidth <= 960) window.setMsMobileView?.('preview');
+            };
+            document.addEventListener('click', (e) => {
+                const branchRow = e.target.closest('.branch-item[data-action="branch"]');
+                if (branchRow) {
+                    const codeDockBtn = document.getElementById('dock-tab-code');
+                    if (codeDockBtn && !codeDockBtn.classList.contains('active')) codeDockBtn.click();
+                    if (window.innerWidth <= 960) {
+                        setTimeout(() => window.setMsMobileView?.('code'), 30);
+                    }
+                    return;
+                }
+                if (window.innerWidth > 960) return;
+                const runBtn = e.target.closest('#btn-run-scene-code');
+                if (runBtn) {
+                    setTimeout(() => {
+                        const errBox = document.getElementById('code-error-box');
+                        const hasErr = errBox && errBox.textContent.trim().length > 0 && getComputedStyle(errBox).display !== 'none';
+                        if (!hasErr) openPreviewIfMobile();
+                    }, 90);
+                    return;
+                }
+                if (e.target.closest('#btn-play-movie, #btn-stage-play-toggle, #btn-transport-prev, #btn-transport-next, #btn-transport-restart, #btn-fullscreen')) {
+                    openPreviewIfMobile();
+                }
+            });
         })();
     </script>
 </body>
