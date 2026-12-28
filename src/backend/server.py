@@ -646,7 +646,7 @@ async def create_portal_session(req: PortalSessionRequest, request: Request):
 async def verify_checkout_session(session_id: str):
     """Verifies a completed checkout session directly with Stripe and records the purchase/subscription in Supabase."""
     if not STRIPE_SECRET_KEY or not stripe:
-        return {"verified": True, "message": "Demo mode (Stripe secret not configured)"}
+        raise HTTPException(status_code=503, detail="Stripe is not configured on the server.")
 
     try:
         session = stripe.checkout.Session.retrieve(session_id)
@@ -713,17 +713,16 @@ async def stripe_webhook(request: Request, stripe_signature: Optional[str] = Hea
     payload = await request.body()
     event = None
 
-    if STRIPE_WEBHOOK_SECRET and stripe_signature:
-        try:
-            event = stripe.Webhook.construct_event(payload, stripe_signature, STRIPE_WEBHOOK_SECRET)
-        except Exception as e:
-            print(f"[Stripe Webhook Signature Error] {str(e)}")
-            return JSONResponse(status_code=400, content={"error": f"Invalid signature: {str(e)}"})
-    else:
-        try:
-            event = json.loads(payload.decode("utf-8"))
-        except Exception as e:
-            return JSONResponse(status_code=400, content={"error": "Invalid payload"})
+    if not STRIPE_WEBHOOK_SECRET:
+        return JSONResponse(status_code=503, content={"error": "Stripe webhook secret not configured"})
+    if not stripe_signature:
+        return JSONResponse(status_code=400, content={"error": "Missing stripe-signature header"})
+
+    try:
+        event = stripe.Webhook.construct_event(payload, stripe_signature, STRIPE_WEBHOOK_SECRET)
+    except Exception as e:
+        print(f"[Stripe Webhook Signature Error] {str(e)}")
+        return JSONResponse(status_code=400, content={"error": f"Invalid signature: {str(e)}"})
 
     event_type = event.get("type") if isinstance(event, dict) else event.type
     event_data = event.get("data", {}).get("object", {}) if isinstance(event, dict) else event.data.object
