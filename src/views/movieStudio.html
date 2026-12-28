@@ -5968,8 +5968,32 @@
             .viewport-container {
                 flex: 1 1 0 !important;
                 min-height: 0 !important;
+                min-width: 0 !important;
+                width: 100% !important;
                 padding: 12px !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
                 background: #0c0d10 !important;
+            }
+
+            .stage-frame-shell,
+            .stage-frame-shell.aspect-9-16,
+            .stage-frame-shell.aspect-1-1 {
+                flex: 0 0 auto !important;
+                max-width: 100% !important;
+                max-height: 100% !important;
+                margin: auto !important;
+            }
+
+            .stage-frame-shell.aspect-9-16 {
+                border-radius: 14px !important;
+            }
+
+            .stage-frame-shell.aspect-1-1 {
+                border-radius: 12px !important;
             }
 
             .pro-transport-bar {
@@ -9389,7 +9413,47 @@ User request: ${promptText}`;
 
         // --- ASPECT RATIO & RESIZE ENGINE (Zero-Squish Pixel-Accurate Sync) ---
         let lastVpW = 0, lastVpH = 0;
+        function getTargetAspectRatio() {
+            const r = (state && state.aspectRatio) || '16:9';
+            if (r === '9:16') return 9 / 16;
+            if (r === '1:1') return 1;
+            return 16 / 9;
+        }
+
+        function fitStageFrame() {
+            if (!frameShell || !container) return;
+            if (document.body.classList.contains('theater-fullscreen')) {
+                frameShell.style.width = '';
+                frameShell.style.height = '';
+                return;
+            }
+            const isMobile = window.innerWidth <= 960;
+            const ratioName = (state && state.aspectRatio) || '16:9';
+            if (!isMobile && ratioName === '16:9') {
+                frameShell.style.width = '';
+                frameShell.style.height = '';
+                return;
+            }
+            const cs = window.getComputedStyle(container);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+            const availW = Math.max(0, container.clientWidth - padX);
+            const availH = Math.max(0, container.clientHeight - padY);
+            if (availW <= 0 || availH <= 0) return;
+
+            const targetAspect = getTargetAspectRatio();
+            let fitW = availW;
+            let fitH = fitW / targetAspect;
+            if (fitH > availH) {
+                fitH = availH;
+                fitW = fitH * targetAspect;
+            }
+            frameShell.style.width = Math.floor(fitW) + 'px';
+            frameShell.style.height = Math.floor(fitH) + 'px';
+        }
+
         function syncViewportSize() {
+            fitStageFrame();
             const w = frameShell.clientWidth;
             const h = frameShell.clientHeight;
             if (w <= 0 || h <= 0) return;
@@ -10762,7 +10826,13 @@ User request: ${promptText}`;
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
             });
             if (view === 'preview') {
-                setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+                const refit = () => {
+                    try { lastVpW = 0; lastVpH = 0; } catch (_) {}
+                    if (typeof syncViewportSize === 'function') syncViewportSize();
+                    window.dispatchEvent(new Event('resize'));
+                };
+                requestAnimationFrame(refit);
+                setTimeout(refit, 80);
             }
             if (view === 'code' && window.movieCodeEditor && typeof window.movieCodeEditor.refresh === 'function') {
                 setTimeout(() => window.movieCodeEditor.refresh(), 60);
