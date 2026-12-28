@@ -5,21 +5,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cloud Rendering &amp; AI Waitlist | XtraPath</title>
-    <meta name="description" content="Join the waitlist for XtraPath cloud Manim rendering, cloud LaTeX PDF compilation, and hosted AI. Local rendering and XtraGraph remain free today.">
+    <meta name="description" content="Reserve early access for XtraPath cloud Manim rendering, cloud LaTeX PDF compilation, and hosted AI.">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Cloud Rendering &amp; AI Waitlist | XtraPath">
     <meta property="og:description" content="Reserve early access for server-side Manim, LaTeX PDF builds, and hosted AI on XtraPath.">
     <meta property="og:url" content="https://www.xtrapath.com/views/waitlist.html">
     <link rel="icon" type="image/x-icon" href="https://www.xtrapath.com/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #0c0d10;
-            --surface: #111216;
-            --elevated: #18191f;
-            --active: #22242c;
+            --bg: #08090c;
+            --surface: rgba(17, 18, 24, 0.86);
+            --elevated: rgba(255, 255, 255, 0.035);
+            --active: rgba(255, 255, 255, 0.08);
             --border: rgba(255, 255, 255, 0.08);
-            --border-strong: rgba(255, 255, 255, 0.16);
-            --text: #eceef2;
+            --border-strong: rgba(255, 255, 255, 0.18);
+            --text: #f3f4f6;
             --muted: #9ca3af;
             --faint: #6b7280;
             --ok: #22c55e;
@@ -35,33 +38,62 @@
             margin: 0;
             padding: 0;
             min-height: 100dvh;
-            background: var(--bg);
+            background-color: var(--bg);
             color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
 
         body {
             display: flex;
             flex-direction: column;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Subtle atmospheric light and architectural grid */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(62% 48% at 50% -6%, rgba(148, 163, 184, 0.14), transparent 72%),
+                radial-gradient(36% 32% at 84% 24%, rgba(255, 255, 255, 0.045), transparent 70%);
+            z-index: 0;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+            background-size: 28px 28px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 75%);
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 75%);
+            z-index: 0;
         }
 
         .page {
+            position: relative;
+            z-index: 1;
             width: 100%;
-            max-width: 960px;
+            max-width: 1020px;
             margin: 0 auto;
-            padding: 0 20px;
+            padding: 0 24px;
             flex: 1;
             display: flex;
             flex-direction: column;
         }
 
         .topbar {
-            height: 64px;
+            height: 62px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         }
 
         .brand {
@@ -70,17 +102,18 @@
             gap: 10px;
             color: var(--text);
             text-decoration: none;
-            font-size: 0.96rem;
+            font-size: 0.94rem;
             font-weight: 600;
-            letter-spacing: -0.015em;
+            letter-spacing: -0.02em;
         }
 
         .brand-mark {
             width: 26px;
             height: 26px;
             border-radius: 7px;
-            background: var(--elevated);
-            border: 1px solid var(--border-strong);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -89,44 +122,61 @@
         .nav-links {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .nav-link {
             color: var(--muted);
             text-decoration: none;
-            font-size: 0.82rem;
+            font-size: 0.81rem;
             font-weight: 500;
             padding: 6px 11px;
-            border-radius: 6px;
+            border-radius: 7px;
             border: 1px solid transparent;
-            transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+            transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
         }
 
         .nav-link:hover {
             color: var(--text);
-            background: var(--surface);
+            background: rgba(255, 255, 255, 0.04);
             border-color: var(--border);
+        }
+
+        .nav-link.primary {
+            color: var(--text);
+            border-color: var(--border);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .nav-link.primary:hover {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: var(--border-strong);
         }
 
         .layout {
             display: grid;
-            grid-template-columns: minmax(0, 1.05fr) minmax(0, 410px);
-            gap: 48px;
-            align-items: start;
-            padding: 48px 0 56px;
+            grid-template-columns: minmax(0, 1.1fr) minmax(0, 408px);
+            gap: 56px;
+            align-items: center;
+            padding: 40px 0 36px;
+            flex: 1;
         }
 
-        .intro-kicker {
+        .kicker {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
+            gap: 8px;
+            height: 26px;
+            padding: 0 11px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            background: rgba(255, 255, 255, 0.035);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
             font-size: 0.72rem;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: var(--muted);
-            margin-bottom: 14px;
+            font-weight: 500;
+            color: #d1d5db;
+            letter-spacing: 0.01em;
+            margin-bottom: 18px;
         }
 
         .status-dot {
@@ -134,48 +184,53 @@
             height: 6px;
             border-radius: 50%;
             background: var(--ok);
-            flex-shrink: 0;
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
         }
 
         h1 {
             margin: 0 0 14px;
-            font-size: clamp(1.75rem, 3.4vw, 2.35rem);
-            font-weight: 650;
-            letter-spacing: -0.03em;
-            line-height: 1.15;
-            color: var(--text);
+            font-size: clamp(2rem, 3.8vw, 2.75rem);
+            font-weight: 600;
+            letter-spacing: -0.038em;
+            line-height: 1.09;
+            background: linear-gradient(180deg, #ffffff 0%, #b8bec9 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
         }
 
         .lead {
-            margin: 0 0 28px;
+            margin: 0 0 26px;
             color: var(--muted);
             font-size: 0.96rem;
-            line-height: 1.6;
-            max-width: 480px;
+            line-height: 1.62;
+            max-width: 470px;
+            font-weight: 400;
         }
 
-        .section-title {
-            font-size: 0.7rem;
+        .meta-label {
+            font-size: 0.68rem;
             font-weight: 600;
-            letter-spacing: 0.07em;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
             color: var(--faint);
             margin: 0 0 10px;
         }
 
         .feature-list {
+            border-radius: 12px;
             border: 1px solid var(--border);
-            border-radius: 10px;
-            background: var(--surface);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
             overflow: hidden;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
         .feature-row {
             display: flex;
-            gap: 12px;
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--border);
+            gap: 13px;
+            padding: 13px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             align-items: flex-start;
         }
 
@@ -186,28 +241,30 @@
         .feature-icon {
             width: 30px;
             height: 30px;
-            border-radius: 7px;
-            background: var(--elevated);
-            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            color: var(--text);
+            color: #e5e7eb;
             flex-shrink: 0;
             margin-top: 1px;
         }
 
         .feature-row strong {
             display: block;
-            font-size: 0.86rem;
+            font-size: 0.85rem;
             font-weight: 600;
             color: var(--text);
+            letter-spacing: -0.01em;
             margin-bottom: 2px;
         }
 
         .feature-row span {
             display: block;
-            font-size: 0.8rem;
+            font-size: 0.79rem;
             color: var(--muted);
             line-height: 1.45;
         }
@@ -221,74 +278,103 @@
         .live-chip {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            height: 32px;
+            gap: 7px;
+            height: 31px;
             padding: 0 12px;
-            border-radius: 6px;
+            border-radius: 7px;
             border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--muted);
+            background: rgba(255, 255, 255, 0.025);
+            color: #cbd5e1;
             text-decoration: none;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 500;
-            transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+            transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         }
 
         .live-chip:hover {
-            color: var(--text);
-            background: var(--elevated);
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.06);
             border-color: var(--border-strong);
         }
 
+        .live-chip svg {
+            opacity: 0.6;
+        }
+
+        /* Elevated glass signup card with specular top edge */
         .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 22px;
+            position: relative;
+            background: linear-gradient(180deg, rgba(24, 25, 32, 0.88) 0%, rgba(13, 14, 19, 0.94) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow:
+                0 28px 64px -20px rgba(0, 0, 0, 0.78),
+                0 0 0 1px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.12);
         }
 
         .progress-top {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
 
         .progress-count {
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             font-weight: 600;
+            letter-spacing: -0.015em;
             color: var(--text);
             font-variant-numeric: tabular-nums;
         }
 
         .progress-sub {
-            font-size: 0.76rem;
-            color: var(--faint);
+            font-size: 0.75rem;
+            color: var(--muted);
             font-variant-numeric: tabular-nums;
         }
 
         .progress-track {
+            position: relative;
             width: 100%;
             height: 6px;
             border-radius: 999px;
-            background: var(--elevated);
+            background: rgba(255, 255, 255, 0.07);
             overflow: hidden;
-            margin-bottom: 20px;
+            margin-bottom: 8px;
         }
 
         .progress-fill {
             height: 100%;
             width: 0%;
-            background: var(--text);
+            background: linear-gradient(90deg, #9ca3af 0%, #f3f4f6 100%);
             border-radius: 999px;
-            transition: width 0.35s ease;
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .milestones {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.66rem;
+            color: var(--faint);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 22px;
+        }
+
+        .divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.06);
+            margin: 0 0 18px;
         }
 
         .field-label {
             display: block;
-            font-size: 0.7rem;
+            font-size: 0.68rem;
             font-weight: 600;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.07em;
             text-transform: uppercase;
             color: var(--faint);
             margin-bottom: 8px;
@@ -308,7 +394,7 @@
             gap: 6px;
             height: 36px;
             padding: 0 8px;
-            border-radius: 7px;
+            border-radius: 8px;
             background: var(--elevated);
             border: 1px solid var(--border);
             font-size: 0.8rem;
@@ -316,17 +402,23 @@
             color: var(--muted);
             cursor: pointer;
             user-select: none;
-            transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+            transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        .check-pill:hover {
+            border-color: rgba(255, 255, 255, 0.14);
+            color: #e5e7eb;
         }
 
         .check-pill:has(input:checked) {
             background: var(--active);
             border-color: var(--border-strong);
             color: var(--text);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .check-pill input {
-            accent-color: #eceef2;
+            accent-color: #f3f4f6;
             width: 13px;
             height: 13px;
             margin: 0;
@@ -340,64 +432,83 @@
         }
 
         .plan-option {
-            padding: 10px 12px;
-            border-radius: 8px;
+            padding: 11px 12px;
+            border-radius: 9px;
             border: 1px solid var(--border);
             background: var(--elevated);
             color: var(--muted);
-            font-size: 0.76rem;
+            font-size: 0.74rem;
             text-align: left;
             cursor: pointer;
-            transition: border-color 0.14s ease, background 0.14s ease;
+            transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        .plan-option:hover {
+            border-color: rgba(255, 255, 255, 0.14);
         }
 
         .plan-option strong {
             display: block;
             color: var(--text);
-            font-size: 0.84rem;
+            font-size: 0.83rem;
             font-weight: 600;
             margin-bottom: 2px;
+            letter-spacing: -0.01em;
         }
 
         .plan-option.active {
             border-color: var(--border-strong);
             background: var(--active);
-            color: var(--text);
+            color: #d1d5db;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
 
         input[type="email"] {
             width: 100%;
-            height: 42px;
-            padding: 0 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--bg);
+            height: 43px;
+            padding: 0 13px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(8, 9, 12, 0.75);
             color: var(--text);
-            font-size: 0.9rem;
+            font-size: 0.89rem;
+            font-family: inherit;
             margin-bottom: 12px;
             outline: none;
-            transition: border-color 0.14s ease;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        input[type="email"]::placeholder {
+            color: #525866;
         }
 
         input[type="email"]:focus {
-            border-color: var(--border-strong);
+            border-color: rgba(255, 255, 255, 0.28);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
         }
 
         .submit-btn {
             width: 100%;
-            height: 42px;
+            height: 43px;
             border: none;
-            border-radius: 8px;
-            background: var(--text);
-            color: #0c0d10;
+            border-radius: 9px;
+            background: linear-gradient(180deg, #f9fafb 0%, #e5e7eb 100%);
+            color: #090a0d;
             font-size: 0.88rem;
             font-weight: 600;
+            font-family: inherit;
+            letter-spacing: -0.01em;
             cursor: pointer;
-            transition: background 0.14s ease;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 #ffffff;
+            transition: transform 0.12s ease, filter 0.14s ease;
         }
 
         .submit-btn:hover {
-            background: #ffffff;
+            filter: brightness(1.04);
+        }
+
+        .submit-btn:active {
+            transform: scale(0.99);
         }
 
         .submit-btn:disabled {
@@ -408,7 +519,7 @@
         .status-err {
             display: none;
             margin-top: 10px;
-            font-size: 0.8rem;
+            font-size: 0.79rem;
             color: var(--err);
             line-height: 1.45;
         }
@@ -419,7 +530,7 @@
 
         .fineprint {
             margin: 12px 0 0;
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             color: var(--faint);
             line-height: 1.5;
             text-align: center;
@@ -428,7 +539,7 @@
         .success-box {
             display: none;
             text-align: center;
-            padding: 12px 4px 4px;
+            padding: 16px 4px 6px;
         }
 
         .success-box.visible {
@@ -436,9 +547,9 @@
         }
 
         .success-icon {
-            width: 40px;
-            height: 40px;
-            margin: 0 auto 12px;
+            width: 44px;
+            height: 44px;
+            margin: 0 auto 14px;
             border-radius: 50%;
             background: rgba(34, 197, 94, 0.12);
             border: 1px solid rgba(34, 197, 94, 0.35);
@@ -450,16 +561,17 @@
 
         .success-box h2 {
             margin: 0 0 6px;
-            font-size: 1.1rem;
+            font-size: 1.12rem;
             font-weight: 600;
+            letter-spacing: -0.02em;
             color: var(--text);
         }
 
         .success-box p {
-            margin: 0 0 18px;
+            margin: 0 0 20px;
             font-size: 0.84rem;
             color: var(--muted);
-            line-height: 1.5;
+            line-height: 1.55;
         }
 
         .success-actions {
@@ -474,13 +586,11 @@
             border: 1px solid var(--border);
             background: var(--elevated);
             color: var(--text);
-            font-size: 0.82rem;
+            font-size: 0.81rem;
             font-weight: 500;
+            font-family: inherit;
             cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+            transition: background 0.14s ease, border-color 0.14s ease;
         }
 
         .secondary-btn:hover {
@@ -489,14 +599,14 @@
         }
 
         .footer {
-            padding: 18px 0 28px;
-            border-top: 1px solid var(--border);
+            height: 58px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 12px;
-            font-size: 0.78rem;
+            font-size: 0.77rem;
             color: var(--faint);
         }
 
@@ -504,22 +614,28 @@
             color: var(--faint);
             text-decoration: none;
             margin-left: 16px;
+            transition: color 0.14s ease;
         }
 
         .footer a:hover {
             color: var(--text);
         }
 
-        @media (max-width: 820px) {
+        @media (max-width: 860px) {
             .layout {
                 grid-template-columns: 1fr;
                 gap: 28px;
-                padding: 28px 0 40px;
+                padding: 28px 0 36px;
+                align-items: start;
             }
 
             .card {
                 order: -1;
-                padding: 18px;
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.95rem;
             }
 
             .lead {
@@ -529,7 +645,7 @@
 
         @media (max-width: 440px) {
             .page {
-                padding: 0 14px;
+                padding: 0 16px;
             }
 
             .checks {
@@ -556,7 +672,7 @@
         <header class="topbar">
             <a class="brand" href="/">
                 <span class="brand-mark" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M5 19 19 5M11 5h8v8" />
                     </svg>
                 </span>
@@ -564,74 +680,92 @@
             </a>
             <nav class="nav-links" aria-label="Primary">
                 <a class="nav-link hide-xs" href="/views/explore.html">Explore</a>
-                <a class="nav-link" href="/views/xtraTools.html">Open Tools</a>
+                <a class="nav-link primary" href="/views/xtraTools.html">Open Tools</a>
             </nav>
         </header>
 
         <main class="layout">
             <section>
-                <div class="intro-kicker">
+                <div class="kicker">
                     <span class="status-dot" aria-hidden="true"></span>
-                    <span>Early Access</span>
+                    <span>Early Access Waitlist</span>
                 </div>
-                <h1>Cloud rendering &amp; AI, funded by demand.</h1>
+                <h1>Cloud rendering &amp; AI,<br>funded by demand.</h1>
                 <p class="lead">
-                    Instead of charging upfront for idle servers, XtraPath opens hosted Manim, LaTeX PDF compilation, and AI drafting once enough creators reserve a spot.
+                    Server-side Manim, LaTeX PDF compilation, and hosted AI turn on once enough creators reserve a spot to cover compute costs.
                 </p>
 
-                <p class="section-title">What opens at 100 signups</p>
+                <p class="meta-label">Unlocks at 100 signups</p>
                 <div class="feature-list">
                     <div class="feature-row">
                         <span class="feature-icon" aria-hidden="true">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9.5 5 2.5-5 2.5v-5Z" />
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m10 9.5 5 2.5-5 2.5v-5Z" />
                             </svg>
                         </span>
                         <div>
                             <strong>Cloud Manim &amp; MP4 Rendering</strong>
-                            <span>Render 1080p animation scenes in the cloud with no local Python, Chrome, or FFmpeg setup.</span>
+                            <span>Render 1080p animation scenes remotely without installing Python, Chrome, or FFmpeg.</span>
                         </div>
                     </div>
                     <div class="feature-row">
                         <span class="feature-icon" aria-hidden="true">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                             </svg>
                         </span>
                         <div>
                             <strong>Cloud LaTeX PDF Compilation</strong>
-                            <span>Compile Amazon KDP-ready textbooks and worksheets straight from the browser on any phone or laptop.</span>
+                            <span>Compile print-ready KDP textbooks and worksheets straight from any browser.</span>
                         </div>
                     </div>
                     <div class="feature-row">
                         <span class="feature-icon" aria-hidden="true">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 3v18M3 12h18M6.5 6.5l11 11M17.5 6.5l-11 11" />
                             </svg>
                         </span>
                         <div>
                             <strong>Hosted AI Assistant</strong>
-                            <span>Draft chapters, TikZ diagrams, and scene scripts inside XtraBook and Movie Studio without managing API keys.</span>
+                            <span>Draft chapters, TikZ figures, and scene scripts inside the studios with zero API setup.</span>
                         </div>
                     </div>
                 </div>
 
-                <p class="section-title">Free right now</p>
+                <p class="meta-label">Free right now</p>
                 <div class="live-now">
-                    <a class="live-chip" href="/xtragraph/">XtraGraph 2D/3D</a>
-                    <a class="live-chip" href="/views/xtraBook.html">XtraBook Editor</a>
-                    <a class="live-chip" href="/views/movieStudio.html">Movie Studio</a>
+                    <a class="live-chip" href="/xtragraph/">
+                        <span>XtraGraph 2D/3D</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                    </a>
+                    <a class="live-chip" href="/views/xtraBook.html">
+                        <span>XtraBook Editor</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                    </a>
+                    <a class="live-chip" href="/views/movieStudio.html">
+                        <span>Movie Studio</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                    </a>
                 </div>
             </section>
 
             <aside class="card" aria-label="Join Waitlist">
                 <div class="progress-top">
                     <span class="progress-count" id="progressLabel">0 / 100 joined</span>
-                    <span class="progress-sub" id="progressSub">100 spots to launch</span>
+                    <span class="progress-sub" id="progressSub">100 left to launch</span>
                 </div>
                 <div class="progress-track">
                     <div class="progress-fill" id="progressFill"></div>
                 </div>
+                <div class="milestones" aria-hidden="true">
+                    <span>0</span>
+                    <span>25</span>
+                    <span>50</span>
+                    <span>75</span>
+                    <span>100</span>
+                </div>
+
+                <div class="divider"></div>
 
                 <form id="waitlistForm">
                     <span class="field-label">Features</span>
@@ -641,7 +775,7 @@
                         <label class="check-pill"><input type="checkbox" name="features" value="ai" checked> AI</label>
                     </div>
 
-                    <span class="field-label">Interest</span>
+                    <span class="field-label">Plan interest</span>
                     <div class="plan-row">
                         <button type="button" class="plan-option active" data-plan="paid">
                             <strong>Pro plan</strong>
@@ -658,12 +792,12 @@
 
                     <button type="submit" class="submit-btn" id="submitBtn">Join waitlist</button>
                     <div class="status-err" id="errorMsg" role="alert"></div>
-                    <p class="fineprint">No payment is charged. You can update your choices anytime.</p>
+                    <p class="fineprint">No card required. Update your preferences anytime.</p>
                 </form>
 
                 <div class="success-box" id="successBox" role="status">
                     <div class="success-icon" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 6 9 17l-5-5" />
                         </svg>
                     </div>
@@ -678,7 +812,7 @@
         </main>
 
         <footer class="footer">
-            <span>XtraPath</span>
+            <span>&copy; 2026 XtraPath</span>
             <div>
                 <a href="/views/privacy.html">Privacy</a>
                 <a href="/views/terms.html">Terms</a>
