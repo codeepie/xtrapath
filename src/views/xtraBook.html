@@ -14,7 +14,33 @@
     </script>
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#090a0d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        @media (display-mode: standalone) and (max-width: 1023px) {
+            html,
+            body {
+                overscroll-behavior-y: none;
+                -webkit-tap-highlight-color: transparent;
+                padding-left: env(safe-area-inset-left, 0px);
+                padding-right: env(safe-area-inset-right, 0px);
+            }
+
+            header.book-header {
+                padding-top: env(safe-area-inset-top, 0px) !important;
+                height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+                min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+                box-sizing: border-box !important;
+            }
+
+            .chat-editor-dock {
+                padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important;
+            }
+        }
+    </style>
     <title>Book Studio — Easily Make Math Books, Worksheets &amp; Amazon KDP | XtraPath</title>
     <meta name="description"
         content="The all-in-one STEM publishing studio for teachers, tutors, schools, and authors. Easily make math textbooks, geometry exam papers, printable worksheets with step-by-step answer keys, academic papers, and audiobooks with 1-click Amazon KDP export.">
