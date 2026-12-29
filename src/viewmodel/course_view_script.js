@@ -465,6 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCurriculumPanel(course) {
         if (!curriculumList || !curriculumPanelHeader) return;
+        const isAssetMode = (course.format === 'asset');
         const authorName = course.username || course.source?.author || localStorage.getItem('username') || 'Creator';
         const authorUserId = course.user_id || '';
         const isOwn = (localStorage.getItem('userId') && String(localStorage.getItem('userId')) === String(authorUserId)) || 
