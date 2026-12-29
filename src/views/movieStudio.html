@@ -7110,6 +7110,8 @@ Studio.at(1.2, () => {
         canvas.style.height = '100%';
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
 
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
