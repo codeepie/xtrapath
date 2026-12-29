@@ -464,13 +464,26 @@ window.renderD3 = function(d3Code, options = {}) {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             user-select: none;
         }
-        #d3-container, #canvas-container {
+        #d3-container {
             width: 100%;
             height: 100%;
             position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        #canvas-container > * {
+            pointer-events: auto;
         }
         svg {
             display: block;
@@ -499,11 +512,12 @@ window.renderD3 = function(d3Code, options = {}) {
     <div id="d3-container">
         <svg id="d3-svg"></svg>
     </div>
-    <!-- Alias container for sketches expecting #canvas-container -->
-    <div id="canvas-container" style="display: none;"></div>
+    <!-- Visible alias container for sketches expecting #canvas-container -->
+    <div id="canvas-container"></div>
 
-    <!-- D3.js v7 Core Engine -->
+    <!-- D3.js v7 Core Engine + TopoJSON Client for Geo/Globe Sketches -->
     <script src="https://cdn.jsdelivr.net/npm/d3@7"><\/script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"><\/script>
 
     <script>
         function showError(title, message) {

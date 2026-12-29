@@ -682,8 +682,8 @@ window.renderMatter = function(matterCode, options = {}) {
 </head>
 <body>
     <div id="matter-container"></div>
-    <!-- Alias container for sketches expecting #canvas-container -->
-    <div id="canvas-container" style="display: none;"></div>
+    <!-- Visible alias container for sketches expecting #canvas-container -->
+    <div id="canvas-container" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;"></div>
 
     <!-- Matter.js Physics Engine Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"><\/script>
