@@ -6763,7 +6763,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (exploreFeed) {
             const isReels = currentPage.includes('reels.html');
             const scrollContainer = isReels ? exploreFeed : (document.querySelector('.main-content') || window);
-            const PAGE_SIZE = isReels ? 4 : 8;
+            const PAGE_SIZE = isReels ? 6 : 10;
             let currentOffset = 0;
             let isLoading = false;
             let hasMore = true;
@@ -7119,20 +7119,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     // Avoid full table scans on jsonb and avoid downloading massive payload
                     const { data, error } = await supabase
                         .from('posts')
-                        .select('id,source')
+                        .select('id,source->coverPostId,source->introVideoId,source->sections,source->assetItems')
                         .in('format', ['course', 'asset']);
                     if (!error && data) {
                         data.forEach(p => {
                             storeAttachedIds.add(String(p.id));
-                            let src = p.source;
-                            if (typeof src === 'string') {
-                                try { src = JSON.parse(src); } catch (_) { src = {}; }
-                            }
-                            src = src || {};
-                            if (src.coverPostId) storeAttachedIds.add(String(src.coverPostId));
-                            if (src.introVideoId) storeAttachedIds.add(String(src.introVideoId));
-                            if (Array.isArray(src.sections)) {
-                                src.sections.forEach(sec => {
+                            if (p.coverPostId) storeAttachedIds.add(String(p.coverPostId));
+                            if (p.introVideoId) storeAttachedIds.add(String(p.introVideoId));
+                            const secs = p.sections || p.source?.sections;
+                            if (Array.isArray(secs)) {
+                                secs.forEach(sec => {
                                     if (Array.isArray(sec?.lessons)) {
                                         sec.lessons.forEach(les => {
                                             if (les?.contentPostId) storeAttachedIds.add(String(les.contentPostId));
@@ -7142,8 +7138,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                                     }
                                 });
                             }
-                            if (Array.isArray(src.assetItems)) {
-                                src.assetItems.forEach(item => {
+                            const items = p.assetItems || p.source?.assetItems;
+                            if (Array.isArray(items)) {
+                                items.forEach(item => {
                                     if (item?.contentPostId) storeAttachedIds.add(String(item.contentPostId));
                                     if (item?.worksheetPostId) storeAttachedIds.add(String(item.worksheetPostId));
                                     if (item?.interactivePostId) storeAttachedIds.add(String(item.interactivePostId));
@@ -7198,6 +7195,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             function isStoreOrSupportingMaterial(post) {
                 if (!post || !post.id) return false;
 
+                // Exclude any post attached as a cover, intro, lesson, worksheet, or asset item inside a course/asset pack
+                if (storeAttachedIds && storeAttachedIds.has(String(post.id))) return true;
+
                 // Explicit store products (courses & asset packs) belong in Store/Course directory
                 if (post.format === 'course' || post.format === 'asset') return true;
 
@@ -7214,6 +7214,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (src.is_course_material === true || src.is_store_material === true || src.is_supporting_material === true) {
                     return true;
                 }
+                if (src.course_id || src.asset_id || src.is_lesson === true) {
+                    return true;
+                }
                 if (src.lesson_id && !post.title) {
                     return true;
                 }
@@ -7226,7 +7229,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     // ZERO-TRUST SERVER SANITIZATION:
                     // First attempt to query 'posts_feed' view which strips sensitive code on the PostgreSQL server
                     // before transmitting across HTTP. If view not yet deployed, fallback gracefully to 'posts'.
-                    const lightFeedCols = 'id,created_at,user_id,title,description,video_url,pdf_url,media_type,format,username,avatar_url,likes_count,views_count,original_id,source->is_source_protected,source->code_access,source->code_price,source->access_tier,source->is_for_sale,source->price,source->engine,source->is_course_material,source->is_store_material,source->is_supporting_material,source->lesson_id';
+                    const lightFeedCols = 'id,created_at,user_id,title,description,video_url,pdf_url,media_type,format,username,avatar_url,original_id,source->is_source_protected,source->code_access,source->code_price,source->access_tier,source->is_for_sale,source->price,source->engine,source->is_course_material,source->is_store_material,source->is_supporting_material,source->lesson_id';
                     let data = null;
                     let error = null;
                     try {
@@ -7328,21 +7331,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                         posts = [...unmerged, ...posts].sort((a, b) => new Date(b.created_at || b.timestamp || 0) - new Date(a.created_at || a.timestamp || 0));
                     }
                 } catch (err) {
-                    console.warn('Supabase paginated fetch failed, checking local:', err);
-                    injectSampleContent();
-                    const localPosts = JSON.parse(localStorage.getItem('userPosts') || '[]');
-                    posts = localPosts.slice(fromIdx, toIdx + 1);
+                    console.warn('Supabase paginated fetch failed:', err);
+                    posts = [];
                 }
                 return posts;
             }
 
             function filterFeedPosts(rawPosts) {
                 const deletedIds = new Set(JSON.parse(localStorage.getItem('xtra_deleted_post_ids') || '[]').map(String));
+                const legacySampleIds = new Set(['1771713975853', '1721234567890']);
                 return rawPosts.filter(post => {
                     if (!post || !post.id) return false;
                     const pId = String(post.id);
                     const propId = String(post.proposal_id || post.proposal?.id || '');
-                    if (deletedIds.has(pId) || (propId && deletedIds.has(propId))) {
+                    if (deletedIds.has(pId) || legacySampleIds.has(pId) || (propId && deletedIds.has(propId))) {
                         return false;
                     }
                     // Exclude store-related products and their supporting materials from Explore & Reels
@@ -7553,10 +7555,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 try {
+                    await getStoreAttachedIds();
                     let collectedPosts = [];
                     let attempts = 0;
 
-                    while (collectedPosts.length < PAGE_SIZE && hasMore && attempts < 3) {
+                    while (collectedPosts.length < PAGE_SIZE && hasMore && attempts < 10) {
                         attempts++;
                         const rawPosts = await fetchFeedBatch(currentOffset, currentOffset + PAGE_SIZE - 1);
                         if (!rawPosts || rawPosts.length < PAGE_SIZE) {
