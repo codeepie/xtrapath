@@ -6763,7 +6763,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (exploreFeed) {
             const isReels = currentPage.includes('reels.html');
             const scrollContainer = isReels ? exploreFeed : (document.querySelector('.main-content') || window);
-            const PAGE_SIZE = isReels ? 8 : 15;
+            const PAGE_SIZE = isReels ? 4 : 8;
             let currentOffset = 0;
             let isLoading = false;
             let hasMore = true;
@@ -7226,6 +7226,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     // ZERO-TRUST SERVER SANITIZATION:
                     // First attempt to query 'posts_feed' view which strips sensitive code on the PostgreSQL server
                     // before transmitting across HTTP. If view not yet deployed, fallback gracefully to 'posts'.
+                    const lightFeedCols = 'id,created_at,user_id,title,description,video_url,pdf_url,media_type,format,username,avatar_url,likes_count,views_count,original_id,source->is_source_protected,source->code_access,source->code_price,source->access_tier,source->is_for_sale,source->price,source->engine,source->is_course_material,source->is_store_material,source->is_supporting_material,source->lesson_id';
                     let data = null;
                     let error = null;
                     try {
@@ -7242,11 +7243,26 @@ document.addEventListener('DOMContentLoaded', async () => {
                     } catch (_) {
                         const fallbackRes = await supabase
                             .from('posts')
-                            .select('*')
+                            .select(lightFeedCols)
                             .order('created_at', { ascending: false })
                             .range(fromIdx, toIdx);
                         if (fallbackRes.error) throw fallbackRes.error;
-                        data = fallbackRes.data;
+                        data = (fallbackRes.data || []).map(p => ({
+                            ...p,
+                            source: {
+                                is_source_protected: p.is_source_protected,
+                                code_access: p.code_access,
+                                code_price: p.code_price,
+                                access_tier: p.access_tier,
+                                is_for_sale: p.is_for_sale,
+                                price: p.price,
+                                engine: p.engine,
+                                is_course_material: p.is_course_material,
+                                is_store_material: p.is_store_material,
+                                is_supporting_material: p.is_supporting_material,
+                                lesson_id: p.lesson_id
+                            }
+                        }));
                     }
 
                     posts = data || [];
@@ -7540,7 +7556,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     let collectedPosts = [];
                     let attempts = 0;
 
-                    while (collectedPosts.length < PAGE_SIZE && hasMore && attempts < 10) {
+                    while (collectedPosts.length < PAGE_SIZE && hasMore && attempts < 3) {
                         attempts++;
                         const rawPosts = await fetchFeedBatch(currentOffset, currentOffset + PAGE_SIZE - 1);
                         if (!rawPosts || rawPosts.length < PAGE_SIZE) {
