@@ -199,8 +199,7 @@
 
         .app-container {
             height: 100% !important;
-            height: 100dvh !important;
-            max-height: 100dvh !important;
+            max-height: 100% !important;
             width: 100% !important;
             overflow: hidden !important;
             overscroll-behavior: none !important;
@@ -211,8 +210,7 @@
         body .main-content,
         .main-content {
             height: 100% !important;
-            height: 100dvh !important;
-            max-height: 100dvh !important;
+            max-height: 100% !important;
             width: 100% !important;
             padding: 0 !important;
             padding-bottom: 0 !important;
@@ -231,10 +229,10 @@
         .book-workspace {
             display: flex;
             flex-direction: column;
-            flex-grow: 1;
+            flex: 1 1 0 !important;
             height: 100% !important;
-            height: 100dvh !important;
-            max-height: 100dvh !important;
+            max-height: 100% !important;
+            min-height: 0 !important;
             padding: 0 !important;
             padding-bottom: 0 !important;
             margin: 0 !important;
@@ -2576,6 +2574,11 @@
             }
 
             .chat-editor-dock {
+                flex-shrink: 0 !important;
+                position: relative !important;
+                z-index: 40 !important;
+                visibility: visible !important;
+                opacity: 1 !important;
                 padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
             }
 
@@ -2786,10 +2789,10 @@
         }
 
         #editorWorkspaceDisplay {
-            flex: 1 1 0;
-            min-height: 0;
-            width: 100%;
-            height: auto;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            height: auto !important;
             position: relative;
             overflow: hidden;
         }
@@ -3750,6 +3753,11 @@
             }
 
             .chat-editor-dock {
+                flex-shrink: 0 !important;
+                position: relative !important;
+                z-index: 40 !important;
+                visibility: visible !important;
+                opacity: 1 !important;
                 padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
             }
 
